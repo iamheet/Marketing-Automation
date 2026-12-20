@@ -58,7 +58,8 @@ export const channelStatusQuery = queryOptions({
 export const settingsQuery = queryOptions({
   queryKey: ["settings"],
   queryFn: async () => {
-    const row = unwrap(await supabase.from("app_settings").select("*").eq("id", 1).maybeSingle());
+    const { data: row, error } = await supabase.from("app_settings").select("*").eq("id", 1).maybeSingle();
+    if (error) throw new Error(error.message);
     return { timezone: row?.timezone ?? "Asia/Kolkata", slots: parseSlots(row?.slots) };
   },
 });
