@@ -1,0 +1,8 @@
+ALTER POLICY "Team reads topics" ON public.topics USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
+ALTER POLICY "Team reads posts" ON public.posts USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
+ALTER POLICY "Team reads post events" ON public.post_events USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
+ALTER POLICY "Team reads alerts" ON public.alerts USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
+ALTER POLICY "Team reads metrics" ON public.metrics USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
+ALTER POLICY "Team reads channel status" ON public.channel_status USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
+ALTER POLICY "Team reads pillars" ON public.pillars USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
+ALTER POLICY "Team reads settings" ON public.app_settings USING ((select public.has_role((select auth.uid()), 'founder')) OR (select public.has_role((select auth.uid()), 'editor')));
