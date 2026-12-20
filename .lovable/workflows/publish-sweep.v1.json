@@ -1,0 +1,110 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.1.0",
+  "workflowId": "publish-sweep",
+  "description": "Every 5 minutes, finds posts the per-post publish job may have missed or lost, and recovers them the same safe way a normal, on-time run would.",
+  "workflowVersion": "v1",
+  "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "overdue": {
+        "type": "number"
+      },
+      "stuck": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "overdue",
+      "stuck"
+    ],
+    "type": "object"
+  },
+  "triggers": [
+    {
+      "id": "publish-sweep",
+      "schedule": {
+        "cadence": {
+          "minutes": {
+            "interval": 5
+          }
+        },
+        "timeZone": "Asia/Kolkata",
+        "enabled": true,
+        "overlapPolicy": "skip",
+        "input": {}
+      }
+    }
+  ],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Find missed and stuck posts",
+        "step": {
+          "stepId": "find-recoverable",
+          "description": "Reads two kinds of posts that should not exist if every per-post job ran on time.\n- Still \"scheduled\" more than 2 minutes after their time: that post's own background job never fired, or was lost.\n- Still \"publishing\" with its own claim deadline passed: something crashed mid-send before it could finish or schedule a retry.\n- Changes nothing by itself.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-1",
+        "label": "Overdue posts",
+        "parallel": {
+          "groupId": "sweep-overdue",
+          "step": {
+            "stepIdTemplate": "publish-{post.id}",
+            "description": "Publishes one overdue post through the exact same atomic claim, brand check and adapter call a normal, on-time run uses.\n- Skips it instead if it was rescheduled, rejected or edited since this check started.\n- Never sends it again if it already has a delivered message ID.",
+            "executionPolicy": {
+              "maxAttempts": 1,
+              "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+              "retryBaseMs": 500,
+              "hasCustomShouldRetry": false
+            }
+          }
+        }
+      },
+      {
+        "id": "node-2",
+        "label": "Stuck posts",
+        "parallel": {
+          "groupId": "sweep-stuck",
+          "step": {
+            "stepIdTemplate": "recover-{post.id}",
+            "description": "Fixes one post stuck \"publishing\" past its own claim deadline, with no further progress.\n- Already has a delivered message ID: marks it published. Never sent again.\n- No delivered message ID and attempts remain: hands it back to \"scheduled\" right away, counted as one more attempt, so this sweep or a live run can try again.\n- No delivered message ID and attempts are used up: marks it failed and raises an alert, the same as a normal run giving up.",
+            "executionPolicy": {
+              "maxAttempts": 1,
+              "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+              "retryBaseMs": 500,
+              "hasCustomShouldRetry": false
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      },
+      {
+        "source": "node-1",
+        "target": "node-2",
+        "order": {}
+      }
+    ],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}

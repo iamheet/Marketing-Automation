@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
+import { Route as AuthenticatedBrandCheckTestsRouteImport } from './routes/_authenticated/brand-check-tests'
 import { Route as AuthenticatedBuildLogRouteImport } from './routes/_authenticated/build-log'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -36,6 +37,12 @@ const AuthenticatedActivityRoute = AuthenticatedActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBrandCheckTestsRoute =
+  AuthenticatedBrandCheckTestsRouteImport.update({
+    id: '/brand-check-tests',
+    path: '/brand-check-tests',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedBuildLogRoute = AuthenticatedBuildLogRouteImport.update({
   id: '/build-log',
   path: '/build-log',
@@ -86,6 +93,7 @@ const ApiWorkflowsWorkflowIdStepsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/activity': typeof AuthenticatedActivityRoute
+  '/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/build-log': typeof AuthenticatedBuildLogRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -99,6 +107,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/activity': typeof AuthenticatedActivityRoute
+  '/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/build-log': typeof AuthenticatedBuildLogRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -114,6 +123,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
+  '/_authenticated/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/_authenticated/build-log': typeof AuthenticatedBuildLogRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -129,6 +139,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/activity'
+    | '/brand-check-tests'
     | '/build-log'
     | '/calendar'
     | '/dashboard'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/activity'
+    | '/brand-check-tests'
     | '/build-log'
     | '/calendar'
     | '/dashboard'
@@ -156,6 +168,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/_authenticated/activity'
+    | '/_authenticated/brand-check-tests'
     | '/_authenticated/build-log'
     | '/_authenticated/calendar'
     | '/_authenticated/dashboard'
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/activity'
       fullPath: '/activity'
       preLoaderRoute: typeof AuthenticatedActivityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/brand-check-tests': {
+      id: '/_authenticated/brand-check-tests'
+      path: '/brand-check-tests'
+      fullPath: '/brand-check-tests'
+      preLoaderRoute: typeof AuthenticatedBrandCheckTestsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/build-log': {
@@ -265,6 +285,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
+  AuthenticatedBrandCheckTestsRoute: typeof AuthenticatedBrandCheckTestsRoute
   AuthenticatedBuildLogRoute: typeof AuthenticatedBuildLogRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
@@ -276,6 +297,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedActivityRoute: AuthenticatedActivityRoute,
+  AuthenticatedBrandCheckTestsRoute: AuthenticatedBrandCheckTestsRoute,
   AuthenticatedBuildLogRoute: AuthenticatedBuildLogRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
