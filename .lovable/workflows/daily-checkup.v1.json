@@ -1,0 +1,83 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.1.0",
+  "workflowId": "daily-checkup",
+  "description": "Once a day, checks that Telegram and Discord are still connected and reads the numbers the channels make available.",
+  "workflowVersion": "v1",
+  "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "updated": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "updated"
+    ],
+    "type": "object"
+  },
+  "triggers": [
+    {
+      "id": "daily-checkup",
+      "schedule": {
+        "cadence": {
+          "daily": {
+            "hours": [
+              7
+            ]
+          }
+        },
+        "timeZone": "Asia/Kolkata",
+        "enabled": true,
+        "overlapPolicy": "skip",
+        "input": {}
+      }
+    }
+  ],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": true,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Check channel connections",
+        "step": {
+          "stepId": "check-channels",
+          "description": "Asks Telegram and Discord whether the saved keys still work.\n- Raises an alert, and messages the founder on Telegram if an alert chat is set, when a key has stopped working.\n- Clears the channel alert when the connection works again.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-1",
+        "label": "Read channel numbers",
+        "step": {
+          "stepId": "fetch-metrics",
+          "description": "Reads reaction counts for the 40 most recent Discord posts.\n- Only works when a Discord bot token has been added; otherwise it reads nothing.\n- Telegram does not share view counts with bots, so nothing is read from Telegram.\n- Never changes numbers that were entered by hand.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      }
+    ],
+    "diagnostics": []
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}

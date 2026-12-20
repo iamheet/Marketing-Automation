@@ -1,0 +1,225 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.1.0",
+  "workflowId": "publish-post",
+  "description": "Waits until a post's scheduled time, then publishes it to its channel and retries if the channel is briefly down.",
+  "workflowVersion": "v1",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dueAt": {
+        "type": "number"
+      },
+      "postId": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "postId",
+      "dueAt"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "outcome": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "outcome"
+    ],
+    "type": "object"
+  },
+  "triggers": [],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": false,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Dynamic sleepUntil timestamps are not supported yet",
+        "unknown": {}
+      },
+      {
+        "id": "node-1",
+        "label": "Publish the post",
+        "step": {
+          "stepId": "attempt-1",
+          "description": "Sends the post to its channel (Telegram or Discord) if it is still scheduled for this time.\n- Skips the post if it was rescheduled, rejected or already taken by another run.\n- Runs the brand check again first; a post that fails is blocked and raises an alert.\n- A bad token, missing channel or refused message marks the post failed at once and raises an alert.\n- Never sends a post that already has a delivered message ID.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-2",
+        "label": "The first attempt hit a temporary problem",
+        "branch": {
+          "branchId": "retry-1",
+          "condition": "result.retryInMs > 0",
+          "description": "The first attempt hit a temporary problem"
+        }
+      },
+      {
+        "id": "node-3",
+        "label": "Dynamic sleep durations are not supported yet",
+        "unknown": {}
+      },
+      {
+        "id": "node-4",
+        "label": "Publish again (2nd try)",
+        "step": {
+          "stepId": "attempt-2",
+          "description": "Tries to send the post again after a temporary problem such as a network error or the channel asking us to slow down.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-5",
+        "label": "The second attempt hit a temporary problem",
+        "branch": {
+          "branchId": "retry-2",
+          "condition": "result.retryInMs > 0",
+          "description": "The second attempt hit a temporary problem"
+        }
+      },
+      {
+        "id": "node-6",
+        "label": "Dynamic sleep durations are not supported yet",
+        "unknown": {}
+      },
+      {
+        "id": "node-7",
+        "label": "Publish again (3rd try)",
+        "step": {
+          "stepId": "attempt-3",
+          "description": "Tries to send the post a third time after another temporary problem.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-8",
+        "label": "The third attempt hit a temporary problem",
+        "branch": {
+          "branchId": "retry-3",
+          "condition": "result.retryInMs > 0",
+          "description": "The third attempt hit a temporary problem"
+        }
+      },
+      {
+        "id": "node-9",
+        "label": "Dynamic sleep durations are not supported yet",
+        "unknown": {}
+      },
+      {
+        "id": "node-10",
+        "label": "Publish again (last try)",
+        "step": {
+          "stepId": "attempt-4",
+          "description": "Tries to send the post a fourth and last time. If this also fails, the post is marked failed and an alert is raised.",
+          "executionPolicy": {
+            "maxAttempts": 1,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 500,
+            "hasCustomShouldRetry": false
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      },
+      {
+        "source": "node-1",
+        "target": "node-2",
+        "order": {}
+      },
+      {
+        "source": "node-2",
+        "target": "node-3",
+        "branch": {
+          "outcome": true
+        }
+      },
+      {
+        "source": "node-3",
+        "target": "node-4",
+        "order": {}
+      },
+      {
+        "source": "node-4",
+        "target": "node-5",
+        "order": {}
+      },
+      {
+        "source": "node-2",
+        "target": "node-5",
+        "branch": {
+          "outcome": false
+        }
+      },
+      {
+        "source": "node-5",
+        "target": "node-6",
+        "branch": {
+          "outcome": true
+        }
+      },
+      {
+        "source": "node-6",
+        "target": "node-7",
+        "order": {}
+      },
+      {
+        "source": "node-7",
+        "target": "node-8",
+        "order": {}
+      },
+      {
+        "source": "node-5",
+        "target": "node-8",
+        "branch": {
+          "outcome": false
+        }
+      },
+      {
+        "source": "node-8",
+        "target": "node-9",
+        "branch": {
+          "outcome": true
+        }
+      },
+      {
+        "source": "node-9",
+        "target": "node-10",
+        "order": {}
+      }
+    ],
+    "diagnostics": [
+      "Dynamic sleepUntil timestamps are not supported yet",
+      "Dynamic sleep durations are not supported yet"
+    ]
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}

@@ -79,7 +79,7 @@ function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" lead={`${fmtIST(now, "full")} IST`} />
+      <PageHeader title="Dashboard" lead={`${fmtIST(now, "date")} · all times in IST`} />
       <LoadState loading={data.loading} error={data.error} />
       <GenProgress generator={generator} />
 

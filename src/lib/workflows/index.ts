@@ -7,7 +7,7 @@ const dailyCheckupSchedule = defineSchedule({
   workflow: dailyCheckup,
   cadence: daily({ at: [7] }),
   timeZone: "Asia/Kolkata",
-  input: undefined,
+  input: {},
   overlapPolicy: "skip",
 });
 
