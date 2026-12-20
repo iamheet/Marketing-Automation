@@ -1,21 +1,49 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+// Self-hosted Vite config: no @lovable.dev/vite-tanstack-config. Assembled by hand from the same
+// underlying plugins that wrapper used (tailwindcss, vite-tsconfig-paths, TanStack Start's own
+// vite plugin, nitro, @vitejs/plugin-react), targeting nitro's plain Node "node-server" preset
+// instead of Cloudflare Workers. VITE_* vars are injected by Vite itself via loadEnv below, same
+// effect as the wrapper's envDefine option.
+import { defineConfig, loadEnv } from "vite";
+import tailwindcss from "@tailwindcss/vite";
+import viteReact from "@vitejs/plugin-react";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { nitro } from "nitro/vite";
+import tsConfigPaths from "vite-tsconfig-paths";
 import { workflowsPlugin } from "@lovable.dev/workflows-sdk/vite";
 
-export default defineConfig({
-  // Generates the background-job manifests and the route the engine calls.
-  plugins: [workflowsPlugin()],
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const define: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env))
+    define[`import.meta.env.${key}`] = JSON.stringify(value);
+
+  return {
+    define,
+    resolve: {
+      alias: { "@": `${process.cwd()}/src` },
+      dedupe: [
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
+    },
+    plugins: [
+      // Generates the background-job manifests and the route the engine calls. Removed in Phase 4.
+      workflowsPlugin(),
+      tailwindcss(),
+      tsConfigPaths({ projects: ["./tsconfig.json"] }),
+      // No server.entry override: nitro's node-server preset supplies its own plain Node HTTP
+      // entry, unlike the Cloudflare Workers fetch() shape src/server.ts used to wrap.
+      // importProtection.behavior: "error" turns a *.server.ts import reaching client code into
+      // a hard build failure instead of silently stripping the export — verified by a deliberate
+      // test import during this migration.
+      tanstackStart({ importProtection: { behavior: "error" } }),
+      nitro({ preset: "node-server" }),
+      viteReact(),
+    ],
+    server: { host: "::", port: 8080 },
+  };
 });
