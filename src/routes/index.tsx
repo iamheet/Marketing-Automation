@@ -1,23 +1,80 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { CalendarCheck, ShieldCheck, Sparkles } from "lucide-react";
+import { SignInButtons } from "@/integrations/auth/auth-controls";
+import { lovable } from "@/integrations/lovable-client";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  validateSearch: (s: Record<string, unknown>): { error?: string; error_description?: string } => {
+    const error = s["error"];
+    const description = s["error_description"];
+    return {
+      ...(typeof error === "string" ? { error } : {}),
+      ...(typeof description === "string" ? { error_description: description } : {}),
+    };
+  },
+  beforeLoad: ({ context }) => {
+    if (context.session) throw redirect({ to: "/dashboard" });
+  },
+  head: () => ({
+    meta: [
+      { title: "Millet Mama Autopilot — sign in" },
+      { name: "description", content: "Sign in to plan, approve and auto-publish Millet Mama's marketing posts." },
+      { property: "og:title", content: "Millet Mama Autopilot" },
+      { property: "og:description", content: "Marketing operations for Millet Mama: topics, AI drafts, brand checks, approvals and scheduled publishing." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Landing,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const POINTS = [
+  { icon: Sparkles, title: "Drafts in your voice", text: "Pick a topic, get a draft per channel, using only your real products and prices." },
+  { icon: ShieldCheck, title: "Brand rules enforced", text: "Health claims, banned words and wrong product facts are blocked before anything goes out." },
+  { icon: CalendarCheck, title: "Approve once, it posts itself", text: "Approved posts go to Telegram and Discord on time, even with your laptop closed." },
+];
+
+function Landing() {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const { data: session } = lovable.auth.useSession();
+  useEffect(() => {
+    if (session) void navigate({ to: "/dashboard" });
+  }, [session, navigate]);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="flex min-h-screen items-center bg-background px-5 py-12">
+      <div className="mx-auto grid w-full max-w-5xl gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center">
+        <div>
+          <p className="font-display text-xl font-semibold text-primary">Millet Mama</p>
+          <h1 className="mt-3 text-4xl leading-tight font-semibold text-foreground sm:text-5xl">Marketing on autopilot, in a few minutes a day.</h1>
+          <p className="mt-4 max-w-md text-base text-muted-foreground">Plan topics, review drafts, approve, and let the posts go out on schedule.</p>
+          <div className="mt-8 rounded-3xl border border-border bg-card p-5 shadow-soft">
+            <p className="mb-3 text-sm font-medium">Team sign-in</p>
+            {search.error && (
+              <p role="alert" className="mb-3 rounded-2xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                Sign-in did not complete.{search.error_description ? ` ${search.error_description}` : ""} Try again below.
+              </p>
+            )}
+            <SignInButtons locale="en" callbackURL="/dashboard" errorCallbackURL="/" showSignUp={false} />
+            <p className="mt-3 text-xs text-muted-foreground">You get a one-time code by email. Access is by invitation only.</p>
+          </div>
+        </div>
+        <ul className="grid gap-4">
+          {POINTS.map((point) => (
+            <li key={point.title} className="flex gap-4 rounded-3xl border border-border bg-card p-5 shadow-soft">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-accent-foreground">
+                <point.icon className="size-5" />
+              </span>
+              <div>
+                <h2 className="text-lg font-semibold">{point.title}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">{point.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
   );
 }

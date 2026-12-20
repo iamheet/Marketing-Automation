@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797763459947,
+      "tag": "0000_millet_mama_autopilot_schema",
+      "breakpoints": true
+    }
+  ]
+}
