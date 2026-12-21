@@ -16,13 +16,16 @@
 # @node-rs/argon2 (password hashing, auth.server.ts) has the exact same per-platform-binary
 # shape and hit the exact same gap — found deployed on a real arm64 box: signup/login failed
 # outright with "Cannot find native binding", so it needs the same per-architecture fix.
+# @rolldown/binding (Vite's bundler, used by `npm run build` itself) is the same shape again:
+# without the real native binding it silently falls back to the wasm32-wasi build, which then
+# crashed outright with "memory access out of bounds" on a real box.
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm install && \
     case "$(uname -m)" in \
-      x86_64) npm install --no-save lightningcss-linux-x64-gnu @node-rs/argon2-linux-x64-gnu ;; \
-      aarch64) npm install --no-save lightningcss-linux-arm64-gnu @node-rs/argon2-linux-arm64-gnu ;; \
+      x86_64) npm install --no-save lightningcss-linux-x64-gnu @node-rs/argon2-linux-x64-gnu @rolldown/binding-linux-x64-gnu ;; \
+      aarch64) npm install --no-save lightningcss-linux-arm64-gnu @node-rs/argon2-linux-arm64-gnu @rolldown/binding-linux-arm64-gnu ;; \
       *) echo "Unsupported architecture: $(uname -m)" && exit 1 ;; \
     esac
 COPY . .
