@@ -1,34 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import * as actions from "@/lib/actions.server";
+import { listTeam, setUserRole, type Role, type SessionUser } from "@/lib/auth.server";
+import { requireSession } from "@/lib/require-session";
 import { refreshMetrics, runChannelChecks, sendTestMessage } from "@/lib/channel-checks.server";
 
-type Ctx = {
-  supabase: {
-    rpc: (
-      fn: "has_role",
-      args: { _user_id: string; _role: "founder" },
-    ) => PromiseLike<{ data: boolean | null }>;
-  };
-  userId: string;
-  claims: Record<string, unknown>;
-};
+type Ctx = { user: SessionUser };
 
-// Role comes from the roles table, read as the signed-in person; everyone else on the team is an editor.
-async function actorOf(context: Ctx): Promise<actions.Actor> {
-  const { data } = await context.supabase.rpc("has_role", {
-    _user_id: context.userId,
-    _role: "founder",
-  });
-  const claims = context.claims;
-  const name =
-    typeof claims["name"] === "string" && claims["name"]
-      ? claims["name"]
-      : typeof claims["email"] === "string" && claims["email"]
-        ? claims["email"]
-        : "Team member";
-  return { userId: context.userId, name, role: data === true ? "founder" : "editor" };
+// Role comes straight off the validated session; no extra lookup needed.
+function actorOf(context: Ctx): actions.Actor {
+  const { user } = context;
+  return { userId: user.userId, name: user.name || user.email, role: user.role };
 }
 
 const slot = z.object({
@@ -38,11 +20,11 @@ const slot = z.object({
 const id = z.string().uuid();
 
 export const getMe = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .handler(async ({ context }) => actorOf(context as Ctx));
 
 export const addTopicFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) =>
     z
       .object({ pillar: z.string().min(1).max(80), topic: z.string().trim().min(3).max(300) })
@@ -51,7 +33,7 @@ export const addTopicFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => actions.addTopic(data));
 
 export const generatePostFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) =>
     z
       .object({
@@ -62,10 +44,10 @@ export const generatePostFn = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => actions.generatePost(await actorOf(context as Ctx), data));
+  .handler(async ({ data, context }) => actions.generatePost(actorOf(context as Ctx), data));
 
 export const savePostFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) =>
     z
       .object({
@@ -77,50 +59,48 @@ export const savePostFn = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => actions.savePost(await actorOf(context as Ctx), data));
+  .handler(async ({ data, context }) => actions.savePost(actorOf(context as Ctx), data));
 
 export const approvePostFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) => z.object({ postId: id, scheduledAt: z.string() }).parse(d))
-  .handler(async ({ data, context }) => actions.approvePost(await actorOf(context as Ctx), data));
+  .handler(async ({ data, context }) => actions.approvePost(actorOf(context as Ctx), data));
 
 export const rejectPostFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) => z.object({ postId: id }).parse(d))
-  .handler(async ({ data, context }) => actions.rejectPost(await actorOf(context as Ctx), data));
+  .handler(async ({ data, context }) => actions.rejectPost(actorOf(context as Ctx), data));
 
 export const reschedulePostFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) => z.object({ postId: id, scheduledAt: z.string() }).parse(d))
-  .handler(async ({ data, context }) =>
-    actions.reschedulePost(await actorOf(context as Ctx), data),
-  );
+  .handler(async ({ data, context }) => actions.reschedulePost(actorOf(context as Ctx), data));
 
 export const retryPostFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) => z.object({ postId: id }).parse(d))
-  .handler(async ({ data, context }) => actions.retryPost(await actorOf(context as Ctx), data));
+  .handler(async ({ data, context }) => actions.retryPost(actorOf(context as Ctx), data));
 
 export const markPostedFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) => z.object({ postId: id }).parse(d))
-  .handler(async ({ data, context }) => actions.markPosted(await actorOf(context as Ctx), data));
+  .handler(async ({ data, context }) => actions.markPosted(actorOf(context as Ctx), data));
 
 const count = z.number().int().min(0).max(100_000_000).nullable();
 export const saveMetricsFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) =>
     z.object({ postId: id, views: count, reactions: count, clicks: count }).parse(d),
   )
   .handler(async ({ data }) => actions.saveMetrics(data));
 
 export const resolveAlertFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) => z.object({ alertId: id }).parse(d))
   .handler(async ({ data }) => actions.resolveAlert(data));
 
 export const updateSettingsFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) =>
     z
       .object({
@@ -129,29 +109,46 @@ export const updateSettingsFn = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) =>
-    actions.updateSettings(await actorOf(context as Ctx), data),
-  );
+  .handler(async ({ data, context }) => actions.updateSettings(actorOf(context as Ctx), data));
 
 export const planWeekFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .handler(async () => actions.planWeek());
 
 export const planLaunchFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .handler(async () => actions.planLaunch());
 
 // Returns only a status per channel. The keys themselves never leave the server.
 export const checkChannelsFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .handler(async () => runChannelChecks());
 
 export const refreshMetricsFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .handler(async () => refreshMetrics());
 
 // Sends one clearly-labelled test message. Never writes a post row, so it is never scheduled content.
 export const sendTestMessageFn = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .inputValidator((d) => z.object({ channel: z.enum(["telegram", "discord"]) }).parse(d))
   .handler(async ({ data }) => sendTestMessage(data.channel));
+
+// --- Team / roles (founder only changes a role; anyone signed in can see the team list) ---
+
+export const listTeamFn = createServerFn({ method: "GET" })
+  .middleware([requireSession])
+  .handler(async () => listTeam());
+
+export const setUserRoleFn = createServerFn({ method: "POST" })
+  .middleware([requireSession])
+  .inputValidator((d) =>
+    z.object({ userId: id, role: z.enum(["founder", "editor"]) as z.ZodType<Role> }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = actorOf(context as Ctx);
+    if (actor.role !== "founder")
+      return { ok: false as const, error: "Only the founder can change roles." };
+    await setUserRole(data.userId, data.role);
+    return { ok: true as const };
+  });

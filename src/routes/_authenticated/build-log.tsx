@@ -40,8 +40,8 @@ const NOTES: readonly [string, readonly string[]][] = [
   [
     "Scheduling, without a browser open",
     [
-      "Approving or scheduling a post starts a durable background job (Lovable's workflow engine) for that one post: it sleeps until the exact scheduled time, then calls the same publishing code the rest of this log describes. The job runs on the server, independent of any browser tab, and survives the job restarting mid-wait.",
-      'This only works once the app itself has been published at least once — Lovable\'s workflow runner only executes jobs for a published app. If a schedule or approval is attempted before that, the action fails up front with "Publish the app once so background posting can start" rather than silently losing the post.',
+      'Approving or scheduling a post is just a database write (status "scheduled", a scheduled_at timestamp) — nothing else has to "start" for that to happen. A single always-on worker process polls for due posts every 60 seconds, independent of any browser tab or the app server itself, and claims and publishes them the same way every time.',
+      "This replaced an earlier design (a separate durable background job per post, started on approval) once the app moved off Lovable Cloud's hosted workflow engine to a self-hosted box: one simple poll loop has fewer moving parts and fewer ways to fail silently than a job-per-post model, at the cost of a sub-minute delay most readers will never notice.",
     ],
   ],
   [
@@ -56,9 +56,9 @@ const NOTES: readonly [string, readonly string[]][] = [
   [
     "The safety-net sweep",
     [
-      'A second, separate background job ("publish-sweep") runs every 5 minutes — the shortest interval Lovable\'s scheduler offers — and looks for two things that should not exist if every per-post job ran normally: a post still "scheduled" more than 2 minutes after its time (that post\'s own job never started, or was lost), and a post still "publishing" past its own claim deadline (something crashed mid-send before it could finish or schedule a retry).',
+      'The same worker loop that publishes due posts also checks, every poll, for two things that should not exist if everything ran normally: a post still "scheduled" well past its time, and a post still "publishing" past its own claim deadline (something crashed mid-send before it could finish or schedule a retry). There is no separate job for this any more — folding it into the one loop removed an entire category of "which process is supposed to catch this" bugs.',
       'It recovers an overdue post through the exact same publishAttempt function and atomic claim a normal, on-time run uses — never by publishing it directly — so it can never skip the brand check or double-publish. It recovers a stuck post by the same rule "Retry now" already follows: a saved message id means it already went out, so it is marked published and never sent again; otherwise it is handed back to "scheduled" and counted as one more attempt, or marked failed if the attempt limit is already used up.',
-      'This is a safety net, not the primary path, and it only runs once the app has been published (see "Scheduling" above). Recovering a stuck post can take up to about one more 5-minute sweep after it is first reset, since nothing restarts its background job directly — it simply becomes due again for the next sweep to pick up.',
+      "A guard against the one real risk of merging this into a single loop — the same post being worked twice, by an overlapping tick or a second worker process started during a deploy — is a database-held advisory lock the whole poll runs under; only one tick, anywhere, is ever doing real work at a time.",
     ],
   ],
   [
@@ -81,6 +81,14 @@ const NOTES: readonly [string, readonly string[]][] = [
     ],
   ],
   [
+    "The AI model, and why it's swappable",
+    [
+      'Default: Claude Sonnet 5.5 (model id "claude-sonnet-5-5"), called directly against Anthropic\'s API. Picked for the same reason the brand check exists at all — this app writes copy for a real brand with hard rules (no health claims, no invented facts or prices, exact product names) — and Sonnet-class models are consistently more reliable at actually following a long, specific instruction list word-for-word rather than drifting back to generic marketing-speak after a few paragraphs. The cost difference between model tiers here is negligible either way (a few hundred rupees a month at this volume — see "Monthly running cost" below); correctness is the thing actually worth paying for.',
+      'The provider is not hard-coded: AI_PROVIDER selects between "anthropic", "openai-compatible" (any backend that speaks the OpenAI chat-completions API — NVIDIA NIM at build.nvidia.com, OpenRouter, or a local one) and "gemini", with AI_BASE_URL, AI_MODEL and AI_API_KEY configuring whichever one is chosen. draftWithAI() itself never changes; only which of the three functions in ai-providers.server.ts it calls does.',
+      'Because an arbitrary "openai-compatible" backend\'s actual support for structured output can\'t be assumed, this app never trusts any provider\'s schema-enforcement alone: the exact JSON schema is spelled out in the prompt text for every provider, the response is independently validated against that schema, and an invalid response gets exactly one retry with the validation error fed back to the model before the draft is given up on and the generic failure message is shown. A 429 from any provider gets one short backoff-and-retry before it is reported as "the AI writer is busy" rather than the generic failure.',
+    ],
+  ],
+  [
     "Metrics",
     [
       "Telegram bots cannot read channel view counts and Discord webhooks do not report reactions, so the daily check job reads Discord message reactions through an optional bot token, and everything else (views, likes, clicks) is a manual number entered on the Results page. Nothing is faked or extrapolated; a number that was never entered just shows as empty.",
@@ -89,14 +97,14 @@ const NOTES: readonly [string, readonly string[]][] = [
   [
     "Monthly running cost (estimate)",
     [
-      "Telegram Bot API and Discord webhooks: free. Lovable Cloud hosting + Supabase-compatible database at this data volume (a few hundred posts a month, a handful of team members): within Lovable's own free/starter cloud tier for a project this size. The only real line item is AI drafting: at roughly 5-6 posts generated a day, a few hundred tokens of input and a few hundred of output per draft, spend comes to a few hundred rupees a month on the connected AI gateway — comfortably under the ₹5,000/month budget this was built against. The founder should still watch actual AI gateway usage in Lovable's billing once real volume is known, since this is an estimate, not a bill.",
+      "Telegram Bot API and Discord webhooks: free. Hosting (one small EC2 box running the database, the app and the worker, plus its disk, backups and a domain) comes to roughly ₹1,100–1,200/month — see docs/deploy-ec2.md for the full breakdown. AI drafting is the smallest line item, not the largest: at roughly 5-6 posts generated a day, a few hundred tokens of input and output per draft, spend on Claude Sonnet 5.5 comes to under ₹150/month. All in, comfortably under the ₹5,000/month budget this was built against, with real headroom for the box to grow before that budget is a constraint. The founder should still watch actual usage once real volume is known, since this is an estimate, not a bill.",
     ],
   ],
   [
     "Known limitations",
     [
-      "Instagram, LinkedIn and Email cannot auto-publish yet — see above. Discord and Telegram give back only a message id, not reach or impressions, so most performance numbers are manual. The calendar's drag-to-reschedule keeps a post's time-of-day and only changes the date; it cannot itself fix a post that is now within the 1-minute-from-now rule or breaks the once-a-week offer limit — the server will reject that move and say why. There is no self-service way inside the app yet to invite a teammate or assign the editor role; that is still a one-time task for the founder to do with Lovable directly (see the project roadmap). Metrics and channel checks depend on the Telegram and Discord keys being added as secrets first — until then, Settings correctly shows both channels as not connected rather than guessing.",
-      'Not guaranteed, even with the safety-net sweep: a request that times out after it reached Telegram or Discord but before their response reached us. Nothing in either API lets this app prove, after the fact, whether that message went out — see "Retries, idempotency and no double posts" above. The sweep also cannot shorten recovery below its own 5-minute interval (the platform\'s shortest), and a post can sit "publishing" for a few minutes past a real crash before the sweep is even allowed to call it stuck, so that it never mistakes a healthy 1/5/15-minute retry wait for a crash.',
+      "Instagram, LinkedIn and Email cannot auto-publish yet — see above. Discord and Telegram give back only a message id, not reach or impressions, so most performance numbers are manual. The calendar's drag-to-reschedule keeps a post's time-of-day and only changes the date; it cannot itself fix a post that is now within the 1-minute-from-now rule or breaks the once-a-week offer limit — the server will reject that move and say why. Adding a teammate is self-service — anyone who signs up becomes an editor automatically (the very first signup ever, and only that one, becomes founder) — but there is no UI yet to change someone's role after the fact or remove an account; that is still a direct-database task. Metrics and channel checks depend on the Telegram and Discord keys being added as secrets first — until then, Settings correctly shows both channels as not connected rather than guessing.",
+      'Not guaranteed, even with the safety-net sweep: a request that times out after it reached Telegram or Discord but before their response reached us. Nothing in either API lets this app prove, after the fact, whether that message went out — see "Retries, idempotency and no double posts" above. The sweep also cannot shorten recovery below the worker\'s own ~60-second poll interval, and a post can sit "publishing" for roughly a minute past a real crash before the sweep is even allowed to call it stuck, so that it never mistakes a healthy 1/5/15-minute retry wait for a crash.',
     ],
   ],
 ] as const;

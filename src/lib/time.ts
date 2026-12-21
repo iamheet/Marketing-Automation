@@ -1,6 +1,14 @@
 // All scheduling is in Asia/Kolkata (UTC+5:30, no daylight saving).
 const IST_MS = 330 * 60_000;
 export const DAY_MS = 86_400_000;
+
+/** A number to sort by, from a timestamp that's typed as a string but — once it has gone through
+ * a server function — actually arrives as a Date (TanStack Start's serialization preserves rich
+ * types, so a Postgres timestamptz column never becomes a plain string on the client). A missing
+ * value sorts last. Safe either way `.localeCompare` is not: a Date has no such method. */
+export function sortableTime(value: string | Date | null): number {
+  return value ? new Date(value).getTime() : Infinity;
+}
 export type Slot = { dow: number; time: string };
 export const DOW_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -39,10 +47,10 @@ export function fmtIST(iso: string | Date | null | undefined, style: "full" | "d
     style === "date"
       ? { day: "numeric", month: "short", year: "numeric" }
       : style === "time"
-        ? { hour: "2-digit", minute: "2-digit", hour12: false }
+        ? { hour: "numeric", minute: "2-digit", hour12: true }
         : style === "short"
-          ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }
-          : { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false };
+          ? { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }
+          : { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
   return new Intl.DateTimeFormat("en-IN", { ...opts, timeZone: "Asia/Kolkata" }).format(date);
 }
 /** Value for a datetime-local input, always read as IST. */

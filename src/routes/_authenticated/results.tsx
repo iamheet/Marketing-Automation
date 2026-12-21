@@ -4,7 +4,7 @@ import { ChannelBadge, Empty, LoadState, PageHeader, Panel } from "@/components/
 import { MetricsForm } from "@/components/app/metrics-form";
 import { PostEditor } from "@/components/app/post-editor";
 import { metricsQuery, useAppData, type Metric, type Pillar, type Post } from "@/lib/queries";
-import { fmtIST } from "@/lib/time";
+import { fmtIST, sortableTime } from "@/lib/time";
 
 export const Route = createFileRoute("/_authenticated/results")({
   head: () => ({
@@ -128,7 +128,13 @@ function ResultsPage() {
   const failed = data.posts.filter((p) => p.status === "failed");
   const published = data.posts
     .filter((p) => p.status === "published")
-    .sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+    // Descending (newest first), unlike sortableTime's ascending "missing sorts last" — so a
+    // missing published_at is handled explicitly here rather than by that helper.
+    .sort((a, b) => {
+      if (!a.published_at) return 1;
+      if (!b.published_at) return -1;
+      return sortableTime(b.published_at) - sortableTime(a.published_at);
+    });
   return (
     <>
       <PageHeader

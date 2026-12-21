@@ -9,8 +9,10 @@ import { createAlert, db, logEvent } from "@/lib/db.server";
 const OVERDUE_MS = 2 * 60_000;
 // Matches publish.server.ts's CLAIM_TIMEOUT_MS: a "publishing" post is stuck once the deadline its
 // own claim set for itself (next_attempt_at) has passed, plus a short grace period against clock
-// and scheduling jitter between this sweep and the workflow engine's own timing.
-const STUCK_GRACE_MS = 60_000;
+// and scheduling jitter between this sweep and the worker's own poll timing. Exported so
+// worker.server.ts's ordinary-retry query can stop exactly where this sweep's stuck-detection
+// starts, instead of the two overlapping or leaving a gap.
+export const STUCK_GRACE_MS = 60_000;
 
 export type OverdueRow = { id: string; scheduledAt: string };
 export type StuckRow = {
@@ -40,8 +42,13 @@ export async function findRecoverable(): Promise<{ overdue: OverdueRow[]; stuck:
   if (stuckError) throw new Error(stuckError.message);
 
   return {
+    // .toISOString(), not the raw value: the Postgres driver hands back scheduled_at as a Date,
+    // not a string, and a caller that later does Date.parse(scheduledAt) on a Date silently
+    // stringifies it first and rounds to the whole second — exactly the millisecond publishAttempt
+    // needs to match for its claim to succeed. Normalizing here keeps OverdueRow's declared
+    // `string` type true, and every caller correct without each one having to know this.
     overdue: (overdueData ?? []).flatMap((r) =>
-      r.scheduled_at ? [{ id: r.id, scheduledAt: r.scheduled_at }] : [],
+      r.scheduled_at ? [{ id: r.id, scheduledAt: new Date(r.scheduled_at).toISOString() }] : [],
     ),
     stuck: (stuckData ?? []).map((r) => ({
       id: r.id,

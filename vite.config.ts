@@ -9,7 +9,6 @@ import viteReact from "@vitejs/plugin-react";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
-import { workflowsPlugin } from "@lovable.dev/workflows-sdk/vite";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -31,8 +30,6 @@ export default defineConfig(({ mode }) => {
       ],
     },
     plugins: [
-      // Generates the background-job manifests and the route the engine calls. Removed in Phase 4.
-      workflowsPlugin(),
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       // No server.entry override: nitro's node-server preset supplies its own plain Node HTTP

@@ -1,12 +1,12 @@
-import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
-import type { Database, Json } from "@/integrations/supabase/types";
+import { pgAdmin as db } from "@/integrations/postgres/client.server";
 import { OFFER_PILLAR, isChannel } from "@/lib/brand";
 import { notifyFounder } from "@/lib/channels.server";
 import { checkPost, type GuardResult } from "@/lib/guardrail";
 import { DAY_MS, startOfIstWeek } from "@/lib/time";
+import type { Json, PostRow } from "@/lib/types";
 
 export { db };
-export type PostRow = Database["public"]["Tables"]["posts"]["Row"];
+export type { Json, PostRow };
 export type PostFull = PostRow & { topic: { code: string; topic: string; pillar: string } | null };
 export const asJson = (value: unknown) => value as NonNullable<Json>;
 
@@ -21,7 +21,9 @@ export async function loadPost(id: string): Promise<PostFull | null> {
 }
 
 export async function logEvent(postId: string, event: string, detail?: string | null) {
-  const { error } = await db.from("post_events").insert({ post_id: postId, event, detail: detail ?? null });
+  const { error } = await db
+    .from("post_events")
+    .insert({ post_id: postId, event, detail: detail ?? null });
   if (error) console.error("Could not write post event", error.message);
 }
 
@@ -32,7 +34,12 @@ export async function createAlert(type: string, message: string, postId?: string
 }
 
 /** Other offer posts already approved for the same channel in the same IST week. */
-export async function offerCount(postId: string | null, channel: string, pillar: string, scheduledAt: string | null) {
+export async function offerCount(
+  postId: string | null,
+  channel: string,
+  pillar: string,
+  scheduledAt: string | null,
+) {
   if (pillar !== OFFER_PILLAR || !scheduledAt) return 0;
   const weekStart = startOfIstWeek(new Date(scheduledAt));
   let query = db
@@ -66,7 +73,12 @@ type CheckInput = {
 };
 export async function runCheck(input: CheckInput): Promise<GuardResult> {
   if (!isChannel(input.channel)) {
-    return { ok: false, violations: [{ rule: "channel", severity: "block", message: "Unknown channel.", field: "body" }] };
+    return {
+      ok: false,
+      violations: [
+        { rule: "channel", severity: "block", message: "Unknown channel.", field: "body" },
+      ],
+    };
   }
   const [products, offers] = await Promise.all([
     loadProducts(),
@@ -84,4 +96,6 @@ export async function runCheck(input: CheckInput): Promise<GuardResult> {
 }
 
 export const blockReason = (result: GuardResult) =>
-  [...new Set(result.violations.filter((x) => x.severity === "block").map((x) => x.message))].join(" ");
+  [...new Set(result.violations.filter((x) => x.severity === "block").map((x) => x.message))].join(
+    " ",
+  );

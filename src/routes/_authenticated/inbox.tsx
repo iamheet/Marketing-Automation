@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Empty, LoadState, PageHeader } from "@/components/app/bits";
 import { PostEditor } from "@/components/app/post-editor";
 import { useAppData, type Post } from "@/lib/queries";
+import { sortableTime } from "@/lib/time";
 
 export const Route = createFileRoute("/_authenticated/inbox")({
   validateSearch: z.object({ tab: z.string().optional() }),
@@ -31,7 +32,7 @@ function InboxPage() {
   const { tab } = Route.useSearch();
   const active = TABS.find((t) => t.id === tab) ?? TABS[0];
   const inTab = (statuses: readonly string[]) => data.posts.filter((p) => statuses.includes(p.status));
-  const order = (a: Post, b: Post) => (a.scheduled_at ?? "9").localeCompare(b.scheduled_at ?? "9");
+  const order = (a: Post, b: Post) => sortableTime(a.scheduled_at) - sortableTime(b.scheduled_at);
   const shown = inTab(active.statuses).sort(order);
 
   return (

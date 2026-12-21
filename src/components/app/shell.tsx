@@ -4,20 +4,26 @@ import {
   AlertOctagon,
   BarChart3,
   BookOpen,
+  CalendarClock,
   CalendarDays,
   Inbox,
   LayoutDashboard,
   Lightbulb,
   ScrollText,
+  Send,
   Settings,
   ShieldCheck,
 } from "lucide-react";
-import { AccountControls } from "@/integrations/auth/auth-controls";
+import { AccountControls } from "@/components/app/account-controls";
 import { useAppData } from "@/lib/queries";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/inbox", label: "Inbox", icon: Inbox },
+  // Same page as Inbox's "Approved" tab, surfaced as its own link: the quickest way to answer
+  // "what's actually going out and when" without first picking a tab.
+  { to: "/inbox", label: "Scheduled", icon: CalendarClock, search: { tab: "scheduled" } },
+  { to: "/published", label: "Published", icon: Send },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/topics", label: "Topics", icon: Lightbulb },
   { to: "/results", label: "Results", icon: BarChart3 },
@@ -30,6 +36,10 @@ const NAV = [
 export function AppShell({ children }: { children: ReactNode }) {
   const { posts, alerts } = useAppData();
   const waiting = posts.filter((p) => p.status === "needs_review" || p.status === "blocked").length;
+  // Matches the Inbox "Approved" tab's own filter exactly — what's actually going to publish.
+  const scheduledCount = posts.filter((p) =>
+    ["scheduled", "publishing", "approved"].includes(p.status),
+  ).length;
   const latest = alerts[0];
 
   return (
@@ -51,16 +61,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {NAV.map((item) => (
             <Link
-              key={item.to}
+              key={item.label}
               to={item.to}
+              {...("search" in item ? { search: item.search } : {})}
+              {...(item.to === "/inbox" ? { activeOptions: { includeSearch: true } } : {})}
               className="flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
               activeProps={{ className: "bg-primary text-primary-foreground hover:bg-primary" }}
             >
               <item.icon className="size-4" />
               {item.label}
-              {item.to === "/inbox" && waiting > 0 && (
+              {item.label === "Inbox" && waiting > 0 && (
                 <span className="rounded-full bg-warning px-1.5 text-xs font-semibold text-warning-foreground">
                   {waiting}
+                </span>
+              )}
+              {item.label === "Scheduled" && scheduledCount > 0 && (
+                <span className="rounded-full bg-secondary px-1.5 text-xs font-semibold text-secondary-foreground">
+                  {scheduledCount}
                 </span>
               )}
             </Link>
@@ -85,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <header className="flex items-center justify-end px-4 pt-4 sm:px-8">
-          <AccountControls locale="en" className="flex flex-wrap items-center justify-end gap-2" />
+          <AccountControls />
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-8">{children}</main>
       </div>
