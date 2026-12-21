@@ -10,8 +10,6 @@ export type { Role, SessionUser };
 
 export const SESSION_COOKIE_NAME = "session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const LOGIN_MAX_ATTEMPTS = 5;
-const LOGIN_WINDOW_LABEL = "15 minutes";
 // Argon2id advisory-lock key for "decide if this signup is the first user", so two concurrent
 // signups can never both become founder.
 const FOUNDER_LOCK_KEY = 726352;
@@ -92,15 +90,6 @@ export async function logIn(
 ): Promise<LoginResult> {
   const normalizedEmail = email.trim().toLowerCase();
   const sql = rawSql();
-  const recentAttempts = await sql<{ count: number }[]>`
-    select count(*)::int as count from login_attempts
-    where email = ${normalizedEmail} and at > now() - interval '15 minutes'
-  `;
-  const recentFailures = recentAttempts[0]?.count ?? 0;
-  if (recentFailures >= LOGIN_MAX_ATTEMPTS) {
-    return { ok: false, error: `Too many attempts. Wait ${LOGIN_WINDOW_LABEL} and try again.` };
-  }
-
   const [user] = await sql<{ id: string; password_hash: string }[]>`
     select id, password_hash from users where email = ${normalizedEmail}
   `;
@@ -108,7 +97,6 @@ export async function logIn(
     () => false,
   );
   if (!user || !validPassword) {
-    await sql`insert into login_attempts (email) values (${normalizedEmail})`;
     return { ok: false, error: "Invalid email or password." };
   }
 
