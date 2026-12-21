@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server
 import { z } from "zod";
 import {
   SESSION_COOKIE_NAME,
+  anyUserExists,
   deleteSessionByToken,
   getSessionUser,
   logIn,
@@ -54,4 +55,10 @@ export const logOutFn = createServerFn({ method: "POST" }).handler(async () => {
 export const getSessionFn = createServerFn({ method: "GET" }).handler(async () => {
   const token = getCookie(SESSION_COOKIE_NAME);
   return getSessionUser(token);
+});
+
+/** Used by the sign-in screen alone, to decide whether "Create account" is offered at all —
+ * true first-run bootstrap only, never once a founder account already exists. */
+export const canSignUpFn = createServerFn({ method: "GET" }).handler(async () => {
+  return !(await anyUserExists());
 });

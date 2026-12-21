@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
-import { CalendarCheck, ShieldCheck, Sparkles } from "lucide-react";
+import { CalendarCheck, Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { logInFn, signUpFn } from "@/lib/auth.functions";
+import { canSignUpFn, logInFn, signUpFn } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/")({
   beforeLoad: ({ context }) => {
     if (context.session) throw redirect({ to: "/dashboard" });
   },
+  loader: () => canSignUpFn(),
   head: () => ({
     meta: [
       { title: "Millet Mama Autopilot — sign in" },
@@ -51,10 +52,12 @@ const POINTS = [
 
 function Landing() {
   const router = useRouter();
+  const canSignUp = Route.useLoaderData();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const settle = async (pending: Promise<{ ok: boolean; error?: string }>) => {
     const result = await pending;
@@ -80,22 +83,27 @@ function Landing() {
             Plan topics, review drafts, approve, and let the posts go out on schedule.
           </p>
           <div className="mt-8 rounded-3xl border border-border bg-card p-5 shadow-soft">
-            <div className="mb-4 flex gap-1 rounded-full bg-secondary p-1 text-sm font-medium">
-              <button
-                type="button"
-                onClick={() => setMode("login")}
-                className={`flex-1 rounded-full px-3 py-1.5 transition-colors ${mode === "login" ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-accent"}`}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("signup")}
-                className={`flex-1 rounded-full px-3 py-1.5 transition-colors ${mode === "signup" ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-accent"}`}
-              >
-                Create account
-              </button>
-            </div>
+            {/* Only ever offered for the genuine first-run case (no account exists yet) — once
+                a founder is signed up, this disappears, so a public deployment doesn't leave
+                open self-service signup indefinitely. */}
+            {canSignUp && (
+              <div className="mb-4 flex gap-1 rounded-full bg-secondary p-1 text-sm font-medium">
+                <button
+                  type="button"
+                  onClick={() => setMode("login")}
+                  className={`flex-1 rounded-full px-3 py-1.5 transition-colors ${mode === "login" ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-accent"}`}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("signup")}
+                  className={`flex-1 rounded-full px-3 py-1.5 transition-colors ${mode === "signup" ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-accent"}`}
+                >
+                  Create account
+                </button>
+              </div>
+            )}
             <form
               className="grid gap-3"
               onSubmit={(e) => {
@@ -127,15 +135,25 @@ function Landing() {
               )}
               <div className="grid gap-1.5">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  minLength={mode === "signup" ? 10 : 1}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="rounded-xl bg-background"
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={mode === "signup" ? 10 : 1}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="rounded-xl bg-background pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
                 {mode === "signup" && (
                   <p className="text-xs text-muted-foreground">At least 10 characters.</p>
                 )}

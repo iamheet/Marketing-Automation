@@ -13,13 +13,16 @@
 # optionalDependencies that live on a transitive package, not package.json's own), so the
 # matching Linux binary is force-installed explicitly as one extra, harmless step — picked by
 # the build's own architecture (verified failing outright on arm64 with the x64 package forced).
+# @node-rs/argon2 (password hashing, auth.server.ts) has the exact same per-platform-binary
+# shape and hit the exact same gap — found deployed on a real arm64 box: signup/login failed
+# outright with "Cannot find native binding", so it needs the same per-architecture fix.
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm install && \
     case "$(uname -m)" in \
-      x86_64) npm install --no-save lightningcss-linux-x64-gnu ;; \
-      aarch64) npm install --no-save lightningcss-linux-arm64-gnu ;; \
+      x86_64) npm install --no-save lightningcss-linux-x64-gnu @node-rs/argon2-linux-x64-gnu ;; \
+      aarch64) npm install --no-save lightningcss-linux-arm64-gnu @node-rs/argon2-linux-arm64-gnu ;; \
       *) echo "Unsupported architecture: $(uname -m)" && exit 1 ;; \
     esac
 COPY . .

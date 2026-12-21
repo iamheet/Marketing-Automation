@@ -152,6 +152,15 @@ export async function getSessionUser(token: string | undefined): Promise<Session
 
 export type TeamMember = { id: string; email: string; name: string | null; role: Role };
 
+/** Whether anyone has ever signed up. Used to decide whether "Create account" should even be
+ * offered on the sign-in screen — only for the genuine first-run case, never once a founder
+ * account exists, so a public deployment doesn't leave open self-service signup indefinitely. */
+export async function anyUserExists(): Promise<boolean> {
+  const sql = rawSql();
+  const [row] = await sql<{ exists: boolean }[]>`select exists(select 1 from users) as exists`;
+  return row?.exists ?? false;
+}
+
 export async function listTeam(): Promise<TeamMember[]> {
   const sql = rawSql();
   const rows = await sql<{ id: string; email: string; name: string | null; role: Role }[]>`
