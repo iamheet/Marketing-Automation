@@ -11,11 +11,17 @@
 # installs only exactly what's resolved in the lockfile; even plain npm install didn't re-resolve
 # this nested optional dep for the container's actual platform (a known rough edge with
 # optionalDependencies that live on a transitive package, not package.json's own), so the
-# matching Linux binary is force-installed explicitly as one extra, harmless step.
+# matching Linux binary is force-installed explicitly as one extra, harmless step — picked by
+# the build's own architecture (verified failing outright on arm64 with the x64 package forced).
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm install && npm install --no-save lightningcss-linux-x64-gnu
+RUN npm install && \
+    case "$(uname -m)" in \
+      x86_64) npm install --no-save lightningcss-linux-x64-gnu ;; \
+      aarch64) npm install --no-save lightningcss-linux-arm64-gnu ;; \
+      *) echo "Unsupported architecture: $(uname -m)" && exit 1 ;; \
+    esac
 COPY . .
 RUN npm run build
 
