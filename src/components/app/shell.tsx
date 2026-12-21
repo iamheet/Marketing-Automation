@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import {
   AlertOctagon,
   BarChart3,
-  BookOpen,
   CalendarClock,
   CalendarDays,
   Inbox,
@@ -30,7 +29,6 @@ const NAV = [
   { to: "/activity", label: "Activity", icon: ScrollText },
   { to: "/brand-check-tests", label: "Brand check tests", icon: ShieldCheck },
   { to: "/settings", label: "Settings", icon: Settings },
-  { to: "/build-log", label: "Build log", icon: BookOpen },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {

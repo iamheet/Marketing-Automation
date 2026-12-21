@@ -182,9 +182,9 @@ export async function publishAttempt(postId: string, dueAt: number): Promise<Att
 
   // "unknown": our own request timed out after the channel may already have received it. Neither
   // Telegram's Bot API nor a Discord webhook accepts an idempotency key or offers a way to look a
-  // message up by one, so this cannot be verified or deduplicated in code — see the Build Log's
-  // "Known limitations". It is marked failed, not retried, and raised as its own alert type so a
-  // person checks the channel by eye before using "Retry now".
+  // message up by one, so this cannot be verified or deduplicated in code. It is marked failed,
+  // not retried, and raised as its own alert type so a person checks the channel by eye before
+  // using "Retry now".
   if (result.kind === "unknown") {
     return fail(postId, label, result.reason, "publish_ambiguous");
   }
