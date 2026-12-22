@@ -46,10 +46,31 @@ function newToken(): string {
 
 export type SignUpResult = { ok: true; token: string } | { ok: false; error: string };
 
-/** First account ever created becomes founder; every later one is an editor. Race-safe: the
- * "how many users exist" check and the insert happen in one transaction under an advisory lock,
- * so two signups that land at the same instant can never both become founder. */
+/** Public signup: only ever creates the first account, which becomes the founder. */
 export async function signUp(email: string, name: string, password: string): Promise<SignUpResult> {
+  const created = await createAccount(email, name, password, "founder");
+  if (!created.ok) return created;
+  return { ok: true, token: await createSession(created.userId) };
+}
+
+/** How every later account is made. The caller must have checked that a founder is asking. */
+export async function addEditor(
+  email: string,
+  name: string,
+  password: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const created = await createAccount(email, name, password, "editor");
+  return created.ok ? { ok: true } : created;
+}
+
+/** Race-safe: the "does anyone exist yet" check and the insert happen in one transaction under an
+ * advisory lock, so two signups that land at the same instant cannot both become founder. */
+async function createAccount(
+  email: string,
+  name: string,
+  password: string,
+  role: Role,
+): Promise<{ ok: true; userId: string } | { ok: false; error: string }> {
   const normalizedEmail = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))
     return { ok: false, error: "Enter a valid email address." };
@@ -61,7 +82,7 @@ export async function signUp(email: string, name: string, password: string): Pro
     const userId = await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(${FOUNDER_LOCK_KEY})`;
       const counted = await tx<{ count: number }[]>`select count(*)::int as count from users`;
-      const role: Role = (counted[0]?.count ?? 0) === 0 ? "founder" : "editor";
+      if (role === "founder" && (counted[0]?.count ?? 0) > 0) return null;
       const [user] = await tx<{ id: string }[]>`
         insert into users (email, name, password_hash) values (${normalizedEmail}, ${name.trim() || null}, ${passwordHash})
         returning id
@@ -70,8 +91,8 @@ export async function signUp(email: string, name: string, password: string): Pro
       await tx`insert into user_roles (user_id, role) values (${user.id}, ${role})`;
       return user.id;
     });
-    const token = await createSession(userId);
-    return { ok: true, token };
+    if (!userId) return { ok: false, error: "Sign-up is closed. Ask the founder for an account." };
+    return { ok: true, userId };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("users_email_key"))

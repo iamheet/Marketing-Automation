@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader, Panel, channelLabel, LoadState } from "@/components/app/bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useAct } from "@/hooks/use-act";
 import { useServerFn } from "@tanstack/react-start";
-import { updateSettingsFn } from "@/lib/app.functions";
+import { addEditorFn, updateSettingsFn } from "@/lib/app.functions";
 import { CHANNELS, LOW_RISK_PILLARS } from "@/lib/brand";
 import { useAppData } from "@/lib/queries";
 import { DOW_LABELS } from "@/lib/time";
@@ -61,6 +65,7 @@ function SettingsPage() {
             })}
           </ul>
         </Panel>
+        {data.isFounder && <AddEditorPanel />}
         <Panel title="Posting times" className="lg:col-span-2">
           <ul className="grid gap-2 text-sm">
             {CHANNELS.map((channel) => (
@@ -75,5 +80,52 @@ function SettingsPage() {
         </Panel>
       </div>
     </>
+  );
+}
+
+const EDITOR_FIELDS = [
+  { key: "name", label: "Name", type: "text" },
+  { key: "email", label: "Email", type: "email" },
+  { key: "password", label: "Temporary password (at least 10 characters)", type: "password" },
+] as const;
+const NO_EDITOR = { name: "", email: "", password: "" };
+
+/** Founder-only: the one way to create an account after the first. */
+function AddEditorPanel() {
+  const [fields, setFields] = useState(NO_EDITOR);
+  const add = useAct(useServerFn(addEditorFn), "Editor added");
+  return (
+    <Panel title="Add editor">
+      <form
+        className="grid gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate(fields, {
+            onSuccess: (r) => {
+              if (r.ok) setFields(NO_EDITOR);
+            },
+          });
+        }}
+      >
+        {EDITOR_FIELDS.map(({ key, label, type }) => (
+          <div key={key} className="grid gap-1">
+            <Label htmlFor={`editor-${key}`}>{label}</Label>
+            <Input
+              id={`editor-${key}`}
+              type={type}
+              autoComplete="off"
+              required={key !== "name"}
+              minLength={key === "password" ? 10 : undefined}
+              value={fields[key]}
+              onChange={(e) => setFields((f) => ({ ...f, [key]: e.target.value }))}
+              className="rounded-xl bg-background"
+            />
+          </div>
+        ))}
+        <Button type="submit" className="rounded-full" disabled={add.isPending}>
+          Add editor
+        </Button>
+      </form>
+    </Panel>
   );
 }

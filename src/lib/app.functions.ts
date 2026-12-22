@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import * as actions from "@/lib/actions.server";
-import { listTeam, setUserRole, type Role, type SessionUser } from "@/lib/auth.server";
+import { addEditor, listTeam, setUserRole, type Role, type SessionUser } from "@/lib/auth.server";
 import { requireSession } from "@/lib/require-session";
 import { refreshMetrics, runChannelChecks, sendTestMessage } from "@/lib/channel-checks.server";
 import { saveCredentials, savedKeys } from "@/lib/credentials.server";
@@ -179,4 +179,22 @@ export const setUserRoleFn = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Only the founder can change roles." };
     await setUserRole(data.userId, data.role);
     return { ok: true as const };
+  });
+
+export const addEditorFn = createServerFn({ method: "POST" })
+  .middleware([requireSession])
+  .inputValidator((d) =>
+    z
+      .object({
+        email: z.string().trim().min(3).max(200),
+        name: z.string().trim().max(100),
+        password: z.string().min(10).max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = actorOf(context as Ctx);
+    if (actor.role !== "founder")
+      return { ok: false as const, error: "Only the founder can add accounts." };
+    return addEditor(data.email, data.name, data.password);
   });

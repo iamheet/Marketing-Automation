@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendTestMessage } from "@/lib/channel-checks.server";
 import { getAdapter } from "@/lib/channels.server";
 
+// No keys saved in Settings, so every value comes from process.env below.
+vi.mock("@/integrations/postgres/client.server", () => ({
+  pgAdmin: { from: () => ({ select: () => Promise.resolve({ data: [], error: null }) }) },
+}));
+
 // Simulates exactly what the QA checklist asks for items 11 and 12: a wrong token (permanent,
 // no retry) and a forced 5xx (transient, retries with backoff), for both channels — without
 // touching a real Telegram bot or Discord webhook.

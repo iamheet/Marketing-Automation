@@ -172,7 +172,7 @@ function Landing() {
             </form>
             <p className="mt-3 text-xs text-muted-foreground">
               {mode === "signup"
-                ? "The very first account becomes the founder; every account after that is an editor."
+                ? "This first account becomes the founder. You can add editors later in Settings."
                 : "Ask the founder for an account if you don't have one yet."}
             </p>
           </div>

@@ -148,7 +148,7 @@ On a deployed instance, the founder can add or replace any of these four values 
 
 - No secrets are committed to the repository. `.env`, `.env.local`, database backups and dumps are all gitignored. `.env.example` lists variable names only, with no real values.
 - All database access, password hashing (Argon2id), session handling, and channel-publish calls happen server-side only — API keys and bot tokens never reach the browser.
-- Authentication is email + password (Argon2id-hashed), with the first account ever created becoming **founder** automatically and every account after that an **editor**. Only the founder can approve a high-risk post; any signed-in account can otherwise create, edit, and schedule posts.
+- Authentication is email + password (Argon2id-hashed), with the first account ever created becoming **founder** automatically. Sign-up then closes, and the founder adds each **editor** from Settings. Only the founder can approve a high-risk post; any signed-in account can otherwise create, edit, and schedule posts.
 - Session cookies are `httpOnly`, `sameSite=lax`, and secure by default (`COOKIE_SECURE` is an explicit flag for the one case — no HTTPS yet on a fresh deploy — where it needs to be off).
 
 ## Known limitations
