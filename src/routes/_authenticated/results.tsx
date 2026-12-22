@@ -139,7 +139,7 @@ function ResultsPage() {
     <>
       <PageHeader
         title="Results"
-        lead="Telegram does not share views with bots and Discord webhooks do not report reactions, so enter numbers by hand."
+        lead="Telegram does not share view counts with bots, so enter those by hand. Discord reaction counts sync automatically (about once a minute) once a bot token is added in Env; everything else, enter by hand."
       />
       <LoadState loading={data.loading} error={data.error} />
       <h2 className="mb-3 text-xl font-semibold">Failed</h2>
@@ -165,20 +165,32 @@ function ResultsPage() {
         <Empty>Nothing has been published yet.</Empty>
       ) : (
         <div className="grid gap-4">
-          {published.map((post) => (
-            <Panel key={post.id}>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <ChannelBadge channel={post.channel} />
-                {fmtIST(post.published_at)} IST · {post.topic?.pillar}
-              </div>
-              <p className="my-2 text-sm">{post.topic?.topic}</p>
-              <MetricsForm
-                key={metrics.data ? "ready" : "wait"}
-                postId={post.id}
-                manual={metrics.data?.find((m) => m.post_id === post.id && m.source === "manual")}
-              />
-            </Panel>
-          ))}
+          {published.map((post) => {
+            const synced = metrics.data?.find(
+              (m) => m.post_id === post.id && m.source === post.channel,
+            );
+            return (
+              <Panel key={post.id}>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <ChannelBadge channel={post.channel} />
+                  {fmtIST(post.published_at)} IST · {post.topic?.pillar}
+                </div>
+                <p className="my-2 text-sm">{post.topic?.topic}</p>
+                {synced && (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Synced from Discord: {synced.reactions ?? 0} reaction
+                    {synced.reactions === 1 ? "" : "s"} · last checked {fmtIST(synced.fetched_at)}{" "}
+                    IST
+                  </p>
+                )}
+                <MetricsForm
+                  key={metrics.data ? "ready" : "wait"}
+                  postId={post.id}
+                  manual={metrics.data?.find((m) => m.post_id === post.id && m.source === "manual")}
+                />
+              </Panel>
+            );
+          })}
         </div>
       )}
     </>

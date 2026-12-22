@@ -89,15 +89,20 @@ export async function publishDue(): Promise<PublishDueResult> {
 let lastCheckupDay: string | null = null;
 const CHECKUP_HOUR_IST = 7;
 
-/** Runs the daily channel-connection check + metrics refresh once per IST calendar day, the
- * first tick at or after 7am IST. A restart that happens to land in that hour again on the same
- * day is harmless — both halves are idempotent reads/re-syncs, never a post send. */
+/** Runs the daily channel-connection check once per IST calendar day, the first tick at or after
+ * 7am IST. A restart that happens to land in that hour again on the same day is harmless — it's
+ * an idempotent read, never a post send. Metrics sync on every tick instead (see syncMetrics),
+ * since Discord reaction counts are cheap to re-check and don't need to wait for the next day. */
 export async function runDailyCheckupIfDue(now: Date = new Date()): Promise<boolean> {
   const istHour = new Date(now.getTime() + 5.5 * 60 * 60_000).getUTCHours();
   const today = istDayKey(now);
   if (istHour < CHECKUP_HOUR_IST || lastCheckupDay === today) return false;
   lastCheckupDay = today;
   await runChannelChecks();
-  await refreshMetrics();
   return true;
+}
+
+/** Discord reaction counts, re-pulled every tick. A no-op (and cheap) when no bot token is set. */
+export async function syncMetrics(): Promise<void> {
+  await refreshMetrics();
 }

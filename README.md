@@ -46,7 +46,7 @@ A small team (one founder, a few editors) works through a weekly content calenda
 - **Scheduled publishing with the browser closed** — a small always-on worker process does this, not the browser tab.
 - **Automatic retries** on transient publish failures, with backoff, and a safety-net sweep that recovers any post whose scheduled run never fired or got stuck mid-publish.
 - **Alerts** for anything that needs a human: a publish that failed for good, a channel that looks disconnected, a post whose outcome is ambiguous.
-- **Per-channel connection checks**, once daily, and (for Discord, when a bot token is set) reaction-count metrics pulled in automatically.
+- **Per-channel connection checks**, once daily, and (for Discord, when a bot token is set) reaction-count metrics synced automatically on every worker tick (about once a minute).
 
 ## Architecture
 
