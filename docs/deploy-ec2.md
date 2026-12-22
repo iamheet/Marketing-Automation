@@ -20,8 +20,9 @@ the cost section below).
 - A domain you control, with its DNS manageable (Route 53, or any registrar). You don't need to
   buy it through AWS — any ~₹800–1,200/year domain works, as long as you can add an A record.
 - An AI provider key: `AI_API_KEY` for whichever of Anthropic, an OpenAI-compatible host
-  (NVIDIA NIM / build.nvidia.com, OpenRouter) or Gemini you're using — see the in-app Build Log
-  for which one and why, and `.env.example` for the full `AI_*` variable list.
+  (NVIDIA NIM / build.nvidia.com, OpenRouter) or Gemini you're using — see README.md's
+  Architecture section for which one and why, and `.env.example` for the full `AI_*` variable
+  list.
 - Real values for `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ALERT_TELEGRAM_CHAT_ID`,
   `DISCORD_WEBHOOK_URL`, `DISCORD_BOT_TOKEN` (optional) — whichever channels you've actually set
   up. Leave the rest blank.
