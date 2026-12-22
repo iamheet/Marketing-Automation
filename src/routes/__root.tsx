@@ -8,15 +8,11 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
-
-import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
+import type { ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
-import { loadSession } from "@/integrations/auth/session";
-import { lovable } from "@/integrations/lovable-client";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import { loadSession } from "@/lib/session";
 
 function NotFoundComponent() {
   return (
@@ -43,9 +39,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -87,10 +80,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Millet Mama Autopilot" },
-      { name: "description", content: "Plan, generate, approve and auto-publish Millet Mama's marketing in a few minutes a day." },
+      {
+        name: "description",
+        content:
+          "Plan, generate, approve and auto-publish Millet Mama's marketing in a few minutes a day.",
+      },
       { name: "author", content: "Millet Mama" },
       { property: "og:title", content: "Millet Mama Autopilot" },
-      { property: "og:description", content: "Plan, generate, approve and auto-publish Millet Mama's marketing in a few minutes a day." },
+      {
+        property: "og:description",
+        content:
+          "Plan, generate, approve and auto-publish Millet Mama's marketing in a few minutes a day.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -105,7 +106,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
@@ -131,15 +131,13 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient, session } = Route.useRouteContext();
+  const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthSessionProvider client={lovable.auth} session={session}>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-        <Toaster richColors position="top-center" />
-      </AuthSessionProvider>
+      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <Outlet />
+      <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );
 }

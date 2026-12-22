@@ -12,15 +12,15 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
-import { Route as AuthenticatedBuildLogRouteImport } from './routes/_authenticated/build-log'
+import { Route as AuthenticatedBrandCheckTestsRouteImport } from './routes/_authenticated/brand-check-tests'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedEnvRouteImport } from './routes/_authenticated/env'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
+import { Route as AuthenticatedPublishedRouteImport } from './routes/_authenticated/published'
 import { Route as AuthenticatedResultsRouteImport } from './routes/_authenticated/results'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTopicsRouteImport } from './routes/_authenticated/topics'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
-import { Route as ApiWorkflowsWorkflowIdStepsRouteImport } from './routes/api/workflows/$workflowId/steps'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -36,11 +36,12 @@ const AuthenticatedActivityRoute = AuthenticatedActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedBuildLogRoute = AuthenticatedBuildLogRouteImport.update({
-  id: '/build-log',
-  path: '/build-log',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedBrandCheckTestsRoute =
+  AuthenticatedBrandCheckTestsRouteImport.update({
+    id: '/brand-check-tests',
+    path: '/brand-check-tests',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
@@ -51,9 +52,19 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEnvRoute = AuthenticatedEnvRouteImport.update({
+  id: '/env',
+  path: '/env',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPublishedRoute = AuthenticatedPublishedRouteImport.update({
+  id: '/published',
+  path: '/published',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedResultsRoute = AuthenticatedResultsRouteImport.update({
@@ -71,107 +82,94 @@ const AuthenticatedTopicsRoute = AuthenticatedTopicsRouteImport.update({
   path: '/topics',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWorkflowsWorkflowIdStepsRoute =
-  ApiWorkflowsWorkflowIdStepsRouteImport.update({
-    id: '/api/workflows/$workflowId/steps',
-    path: '/api/workflows/$workflowId/steps',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/activity': typeof AuthenticatedActivityRoute
-  '/build-log': typeof AuthenticatedBuildLogRoute
+  '/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/env': typeof AuthenticatedEnvRoute
   '/inbox': typeof AuthenticatedInboxRoute
+  '/published': typeof AuthenticatedPublishedRoute
   '/results': typeof AuthenticatedResultsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/topics': typeof AuthenticatedTopicsRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/activity': typeof AuthenticatedActivityRoute
-  '/build-log': typeof AuthenticatedBuildLogRoute
+  '/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/env': typeof AuthenticatedEnvRoute
   '/inbox': typeof AuthenticatedInboxRoute
+  '/published': typeof AuthenticatedPublishedRoute
   '/results': typeof AuthenticatedResultsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/topics': typeof AuthenticatedTopicsRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
-  '/_authenticated/build-log': typeof AuthenticatedBuildLogRoute
+  '/_authenticated/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/env': typeof AuthenticatedEnvRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
+  '/_authenticated/published': typeof AuthenticatedPublishedRoute
   '/_authenticated/results': typeof AuthenticatedResultsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/topics': typeof AuthenticatedTopicsRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/workflows/$workflowId/steps': typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/activity'
-    | '/build-log'
+    | '/brand-check-tests'
     | '/calendar'
     | '/dashboard'
+    | '/env'
     | '/inbox'
+    | '/published'
     | '/results'
     | '/settings'
     | '/topics'
-    | '/api/auth/$'
-    | '/api/workflows/$workflowId/steps'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/activity'
-    | '/build-log'
+    | '/brand-check-tests'
     | '/calendar'
     | '/dashboard'
+    | '/env'
     | '/inbox'
+    | '/published'
     | '/results'
     | '/settings'
     | '/topics'
-    | '/api/auth/$'
-    | '/api/workflows/$workflowId/steps'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/_authenticated/activity'
-    | '/_authenticated/build-log'
+    | '/_authenticated/brand-check-tests'
     | '/_authenticated/calendar'
     | '/_authenticated/dashboard'
+    | '/_authenticated/env'
     | '/_authenticated/inbox'
+    | '/_authenticated/published'
     | '/_authenticated/results'
     | '/_authenticated/settings'
     | '/_authenticated/topics'
-    | '/api/auth/$'
-    | '/api/workflows/$workflowId/steps'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  ApiWorkflowsWorkflowIdStepsRoute: typeof ApiWorkflowsWorkflowIdStepsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -197,11 +195,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedActivityRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/build-log': {
-      id: '/_authenticated/build-log'
-      path: '/build-log'
-      fullPath: '/build-log'
-      preLoaderRoute: typeof AuthenticatedBuildLogRouteImport
+    '/_authenticated/brand-check-tests': {
+      id: '/_authenticated/brand-check-tests'
+      path: '/brand-check-tests'
+      fullPath: '/brand-check-tests'
+      preLoaderRoute: typeof AuthenticatedBrandCheckTestsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/calendar': {
@@ -218,11 +216,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/env': {
+      id: '/_authenticated/env'
+      path: '/env'
+      fullPath: '/env'
+      preLoaderRoute: typeof AuthenticatedEnvRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/inbox': {
       id: '/_authenticated/inbox'
       path: '/inbox'
       fullPath: '/inbox'
       preLoaderRoute: typeof AuthenticatedInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/published': {
+      id: '/_authenticated/published'
+      path: '/published'
+      fullPath: '/published'
+      preLoaderRoute: typeof AuthenticatedPublishedRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/results': {
@@ -246,29 +258,17 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTopicsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/workflows/$workflowId/steps': {
-      id: '/api/workflows/$workflowId/steps'
-      path: '/api/workflows/$workflowId/steps'
-      fullPath: '/api/workflows/$workflowId/steps'
-      preLoaderRoute: typeof ApiWorkflowsWorkflowIdStepsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
-  AuthenticatedBuildLogRoute: typeof AuthenticatedBuildLogRoute
+  AuthenticatedBrandCheckTestsRoute: typeof AuthenticatedBrandCheckTestsRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedEnvRoute: typeof AuthenticatedEnvRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
+  AuthenticatedPublishedRoute: typeof AuthenticatedPublishedRoute
   AuthenticatedResultsRoute: typeof AuthenticatedResultsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTopicsRoute: typeof AuthenticatedTopicsRoute
@@ -276,10 +276,12 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedActivityRoute: AuthenticatedActivityRoute,
-  AuthenticatedBuildLogRoute: AuthenticatedBuildLogRoute,
+  AuthenticatedBrandCheckTestsRoute: AuthenticatedBrandCheckTestsRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedEnvRoute: AuthenticatedEnvRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
+  AuthenticatedPublishedRoute: AuthenticatedPublishedRoute,
   AuthenticatedResultsRoute: AuthenticatedResultsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTopicsRoute: AuthenticatedTopicsRoute,
@@ -291,8 +293,6 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  ApiAuthSplatRoute: ApiAuthSplatRoute,
-  ApiWorkflowsWorkflowIdStepsRoute: ApiWorkflowsWorkflowIdStepsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

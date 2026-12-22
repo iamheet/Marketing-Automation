@@ -1,0 +1,6 @@
+# Automatic HTTPS: Caddy gets a free Let's Encrypt certificate for {$DOMAIN} and renews it
+# itself, as long as that domain's DNS A record points at this box and ports 80/443 are open.
+# DOMAIN is read from the environment (.env on the box) — see the EC2 runbook.
+{$DOMAIN} {
+	reverse_proxy app:3000
+}

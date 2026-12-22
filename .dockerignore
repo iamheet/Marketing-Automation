@@ -1,0 +1,19 @@
+node_modules
+.git
+.output
+.vinxi
+.nitro
+dist
+dist-ssr
+
+# Secrets — never let these into a build context or an image layer.
+.env
+.env.local
+*.local
+backups/
+*.dump
+*.sql.gz
+
+.vscode
+.idea
+*.log

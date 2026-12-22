@@ -16,6 +16,13 @@ dist-ssr
 .nitro
 *.local
 
+# Self-hosted env and backups — never commit real credentials or dumps.
+.env
+.env.local
+backups/
+*.dump
+*.sql.gz
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

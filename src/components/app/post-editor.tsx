@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { ChannelBadge, RiskBadge, StatusBadge, channelColor, channelLabel } from "@/components/app/bits";
+import { IstDateTimePicker } from "@/components/app/ist-datetime-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -172,7 +173,7 @@ export function PostEditor({ post, products, slots, role }: { post: Post; produc
           {post.status !== "failed" && (
             <div className="grid gap-1.5">
               <Label htmlFor={`when-${post.id}`}>{meta.publishable ? "Publish at (IST)" : "Planned for (IST)"}</Label>
-              <Input id={`when-${post.id}`} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="w-56 rounded-xl bg-background" />
+              <IstDateTimePicker id={`when-${post.id}`} value={when} onChange={setWhen} />
             </div>
           )}
           <div className="flex flex-wrap gap-2">
@@ -216,10 +217,12 @@ export function PostEditor({ post, products, slots, role }: { post: Post; produc
                 </Button>
               </>
             )}
-            <Button variant="outline" className="rounded-full" disabled={busy} onClick={() => regenerate.mutate({ topicId: post.topic_id, channel: post.channel, postId: post.id })}>
-              <RefreshCw className={`size-4 ${regenerate.isPending ? "animate-spin" : ""}`} />
-              {regenerate.isPending ? "Writing…" : "Regenerate"}
-            </Button>
+            {post.status !== "scheduled" && !locked && (
+              <Button variant="outline" className="rounded-full" disabled={busy} onClick={() => regenerate.mutate({ topicId: post.topic_id, channel: post.channel, postId: post.id })}>
+                <RefreshCw className={`size-4 ${regenerate.isPending ? "animate-spin" : ""}`} />
+                {regenerate.isPending ? "Writing…" : "Regenerate"}
+              </Button>
+            )}
             {post.status !== "draft" && (
               <Button variant="ghost" className="rounded-full text-destructive" disabled={busy} onClick={() => reject.mutate({ postId: post.id })}>
                 <X className="size-4" />

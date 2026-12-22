@@ -1,31 +1,19 @@
 // Everything that changes data. Each action re-checks the brand rules and the person's role.
-import { startRun } from "@lovable.dev/workflows-sdk";
+// Scheduling a post is just writing status="scheduled" + scheduled_at here — no separate "start
+// a background job" step. The always-on worker (src/lib/worker.server.ts) polls for due posts
+// and claims them atomically, so there is no "job failed to start" failure mode to handle.
 import { CHANNEL_META, LAUNCH, LOW_RISK_PILLARS, OFFER_PILLAR, isChannel, type Channel } from "@/lib/brand";
 import { asJson, blockReason, db, loadPost, loadProducts, logEvent, offerCount, runCheck, type PostFull } from "@/lib/db.server";
 import { aiErrorMessage, draftWithAI } from "@/lib/generate.server";
 import { riskLevel, type GuardResult } from "@/lib/guardrail";
+import { beginGeneration, endGeneration } from "@/lib/notify.server";
 import { DAY_MS, istParts, istToDate, nextSlot, parseSlots, startOfIstDay, startOfIstMonth, startOfIstWeek, addIstMonths, type Slot } from "@/lib/time";
-import { publishPost } from "@/lib/workflows/publish-post";
 
 export type Actor = { userId: string; name: string; role: "founder" | "editor" };
 export type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: string };
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const LOCKED = ["publishing", "published"];
 const COUNTED = ["needs_review", "approved", "scheduled", "publishing", "published"] as const;
-
-async function startPublishRun(postId: string, scheduledAt: string): Promise<string | null> {
-  const dueAt = Date.parse(scheduledAt);
-  try {
-    await startRun(publishPost, { postId, dueAt }, { idempotencyKey: `pub:${postId}:${Math.floor(dueAt / 1000)}` });
-    return null;
-  } catch (error) {
-    console.error("Could not start the publishing job", error);
-    const name = error instanceof Error ? error.name : "";
-    if (name === "WorkflowNotPublishedError") return "Publish the app once so background posting can start, then schedule again.";
-    if (name === "PreviewBuildingError") return "The preview is still updating. Try again in a moment.";
-    return "The background job could not be started. Try again in a moment.";
-  }
-}
 
 async function getSlots(): Promise<Record<string, Slot[]>> {
   const { data } = await db.from("app_settings").select("slots").eq("id", 1).maybeSingle();
@@ -61,6 +49,10 @@ export async function generatePost(
   const existing = input.postId ? await loadPost(input.postId) : null;
   if (input.postId && !existing) return fail("Post not found.");
   if (existing && LOCKED.includes(existing.status)) return fail("This post is already going out or published.");
+  // Not in LOCKED: reschedulePost deliberately still allows moving a scheduled post's time.
+  // Regenerating its text is different — that silently replaces what was already approved.
+  // Unschedule it first (the "Unschedule" button) if you want a fresh draft.
+  if (existing?.status === "scheduled") return fail("This post is scheduled. Unschedule it first to write a new draft.");
 
   const [products, { data: pillar }, slots, taken] = await Promise.all([
     loadProducts(),
@@ -77,6 +69,7 @@ export async function generatePost(
 
   let draft;
   let result: GuardResult;
+  beginGeneration();
   try {
     draft = await draftWithAI(base);
     result = await check(draft);
@@ -90,6 +83,7 @@ export async function generatePost(
       }
     }
   } catch (error) {
+    await endGeneration({ topic: topic.topic, channel, status: "failed" });
     return fail(aiErrorMessage(error));
   }
 
@@ -118,22 +112,19 @@ export async function generatePost(
   const saved = existing
     ? await db.from("posts").update(row).eq("id", existing.id).select("id").single()
     : await db.from("posts").insert({ ...row, created_by: actor.userId }).select("id").single();
-  if (saved.error) return fail("Could not save the draft.");
+  if (saved.error) {
+    await endGeneration({ topic: topic.topic, channel, status: "failed" });
+    return fail("Could not save the draft.");
+  }
   const postId = saved.data.id;
   await logEvent(postId, existing ? "regenerated" : "generated", `AI draft for ${CHANNEL_META[channel].label} by ${actor.name}.`);
   if (!result.ok) await logEvent(postId, "blocked", blockReason(result));
   if (topic.status === "new") await db.from("topics").update({ status: "drafted" }).eq("id", topic.id);
 
   if (auto) {
-    const problem = await startPublishRun(postId, scheduledAt);
-    if (problem) {
-      status = "needs_review";
-      await db.from("posts").update({ status, approved_by_name: null, approved_at: null }).eq("id", postId);
-      await logEvent(postId, "auto_approve_skipped", problem);
-    } else {
-      await logEvent(postId, "auto_approved", `Low-risk pillar with a clean check. Scheduled for ${scheduledAt}.`);
-    }
+    await logEvent(postId, "auto_approved", `Low-risk pillar with a clean check. Scheduled for ${scheduledAt}.`);
   }
+  await endGeneration({ topic: topic.topic, channel, status });
   return { ok: true, postId, status };
 }
 
@@ -221,15 +212,6 @@ export async function approvePost(actor: Actor, input: { postId: string; schedul
     .not("status", "in", "(publishing,published)");
   if (error) return fail("Could not approve the post.");
   await logEvent(post.id, "approved", `Approved by ${actor.name}${publishable ? `, scheduled for ${scheduledAt}` : " as a ready-to-post draft"}.`);
-
-  if (publishable) {
-    const problem = await startPublishRun(post.id, scheduledAt);
-    if (problem) {
-      await db.from("posts").update({ status: "needs_review" }).eq("id", post.id).eq("status", "scheduled");
-      await logEvent(post.id, "schedule_failed", problem);
-      return fail(problem);
-    }
-  }
   return { ok: true, status };
 }
 
@@ -260,14 +242,6 @@ export async function reschedulePost(actor: Actor, input: { postId: string; sche
   const { data, error } = await db.from("posts").update({ scheduled_at: scheduledAt }).eq("id", post.id).eq("status", post.status).select("id");
   if (error || data.length === 0) return fail("Could not move the post.");
   await logEvent(post.id, "rescheduled", `Moved to ${scheduledAt} by ${actor.name}.`);
-  if (post.status === "scheduled") {
-    const problem = await startPublishRun(post.id, scheduledAt);
-    if (problem) {
-      await db.from("posts").update({ status: "needs_review" }).eq("id", post.id).eq("status", "scheduled");
-      await logEvent(post.id, "schedule_failed", problem);
-      return fail(problem);
-    }
-  }
   return { ok: true };
 }
 
@@ -292,11 +266,6 @@ export async function retryPost(actor: Actor, input: { postId: string }): Promis
   if (error || data.length === 0) return fail("Could not retry the post.");
   await db.from("alerts").update({ resolved: true }).eq("post_id", post.id).eq("resolved", false);
   await logEvent(post.id, "retry_requested", `Retry now pressed by ${actor.name}.`);
-  const problem = await startPublishRun(post.id, scheduledAt);
-  if (problem) {
-    await db.from("posts").update({ status: "failed", last_error: problem }).eq("id", post.id).eq("status", "scheduled");
-    return fail(problem);
-  }
   return { ok: true };
 }
 
