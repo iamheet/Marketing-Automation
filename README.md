@@ -133,6 +133,10 @@ A small team (one founder, a few editors) works through a weekly content calenda
 2. Copy the webhook URL and put it in `.env.local` as `DISCORD_WEBHOOK_URL`.
 3. (Optional, for reaction-count metrics) Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), add it to the server, and put its token in `.env.local` as `DISCORD_BOT_TOKEN`.
 
+On a deployed instance, the founder can add or replace any of these four values from **Settings
+→ Channels → Edit keys** instead of editing `.env` on the server — a value saved there overrides
+`.env` for that one key, and the key itself is never shown back in the browser once saved.
+
 ## How to test
 
 - **The 10-minute scheduled post**: generate and approve a post, schedule it ~10 minutes out, then close the browser entirely. With the worker running (`npm run worker`), the post publishes on its own at the scheduled time — check the channel and the Activity page afterward.
