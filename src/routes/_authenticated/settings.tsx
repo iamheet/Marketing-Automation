@@ -1,12 +1,21 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LoadState, PageHeader, Panel, channelLabel } from "@/components/app/bits";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useAct } from "@/hooks/use-act";
-import { checkChannelsFn, sendTestMessageFn, updateSettingsFn } from "@/lib/app.functions";
+import {
+  checkChannelsFn,
+  sendTestMessageFn,
+  updateChannelCredentialsFn,
+  updateSettingsFn,
+} from "@/lib/app.functions";
 import { CHANNELS, CHANNEL_META, LOW_RISK_PILLARS } from "@/lib/brand";
-import { useAppData } from "@/lib/queries";
+import { channelCredentialStateQuery, useAppData } from "@/lib/queries";
 import { DOW_LABELS, fmtIST } from "@/lib/time";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -37,6 +46,8 @@ function SettingsPage() {
   const sendTest = useAct(useServerFn(sendTestMessageFn), (r) =>
     "externalId" in r ? `Test message sent (id ${r.externalId})` : "Sent",
   );
+  const savedKeys = useQuery(channelCredentialStateQuery);
+  const savedKeySet = new Set(savedKeys.data ?? []);
   return (
     <>
       <PageHeader title="Settings" lead="All times are Asia/Kolkata (IST).">
@@ -85,13 +96,20 @@ function SettingsPage() {
                       Last checked {fmtIST(row.checked_at)} IST
                     </p>
                   )}
+                  {(channel === "telegram" || channel === "discord") && (
+                    <ChannelKeysEditor
+                      channel={channel}
+                      saved={savedKeySet}
+                      isFounder={data.isFounder}
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
           <p className="mt-3 text-xs text-muted-foreground">
-            Keys are stored privately on the server and are never shown here. To reconnect a
-            channel, ask in chat to replace its key.
+            Keys are stored privately on the server and are never shown here. Only the founder can
+            add or replace them, from "Edit keys" on each channel.
           </p>
         </Panel>
         <Panel title="Auto-approve by pillar">
@@ -133,5 +151,100 @@ function SettingsPage() {
         </Panel>
       </div>
     </>
+  );
+}
+
+const CHANNEL_FIELDS: Record<"telegram" | "discord", { key: string; label: string }[]> = {
+  telegram: [
+    { key: "TELEGRAM_BOT_TOKEN", label: "Bot token" },
+    { key: "TELEGRAM_CHAT_ID", label: "Channel ID or @username" },
+  ],
+  discord: [
+    { key: "DISCORD_WEBHOOK_URL", label: "Webhook URL" },
+    { key: "DISCORD_BOT_TOKEN", label: "Bot token (optional, for reaction counts)" },
+  ],
+};
+
+/** Founder-only inline editor for one channel's keys. Blank fields keep whatever is saved. */
+function ChannelKeysEditor({
+  channel,
+  saved,
+  isFounder,
+}: {
+  channel: "telegram" | "discord";
+  saved: Set<string>;
+  isFounder: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const save = useAct(
+    useServerFn(updateChannelCredentialsFn),
+    'Saved. Click "Check connections" to confirm it works.',
+  );
+  if (!isFounder) return null;
+
+  if (!open) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 rounded-full px-3 text-xs"
+        onClick={() => setOpen(true)}
+      >
+        Edit keys
+      </Button>
+    );
+  }
+
+  return (
+    <div className="mt-2 grid gap-2 rounded-xl bg-muted/50 p-3">
+      {CHANNEL_FIELDS[channel].map(({ key, label }) => (
+        <div key={key} className="grid gap-1">
+          <Label htmlFor={key} className="text-xs font-normal text-muted-foreground">
+            {label}
+            {saved.has(key) ? " — saved" : ""}
+          </Label>
+          <Input
+            id={key}
+            type={key.includes("TOKEN") ? "password" : "text"}
+            autoComplete="off"
+            placeholder={saved.has(key) ? "•••• (leave blank to keep)" : "Not set"}
+            value={fields[key] ?? ""}
+            onChange={(e) => setFields((f) => ({ ...f, [key]: e.target.value }))}
+            className="rounded-lg bg-background text-sm"
+          />
+        </div>
+      ))}
+      <div className="flex gap-2 pt-1">
+        <Button
+          size="sm"
+          className="h-7 rounded-full px-3 text-xs"
+          disabled={save.isPending}
+          onClick={() =>
+            save.mutate(fields, {
+              onSuccess: (r) => {
+                if (r.ok) {
+                  setFields({});
+                  setOpen(false);
+                }
+              },
+            })
+          }
+        >
+          Save
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 rounded-full px-3 text-xs"
+          onClick={() => {
+            setFields({});
+            setOpen(false);
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
+    </div>
   );
 }

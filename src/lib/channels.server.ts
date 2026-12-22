@@ -1,6 +1,7 @@
-// Channel adapters. Keys are read from server secrets inside each call and never
-// leave the server: results carry only a status and a plain-English reason.
+// Channel adapters. Keys are read from server secrets (Settings, falling back to .env) inside
+// each call and never leave the server: results carry only a status and a plain-English reason.
 import type { Channel } from "@/lib/brand";
+import { env } from "@/lib/credentials.server";
 
 export type PublishInput = { text: string; imageUrl: string | null; idempotencyKey: string };
 export type PublishResult =
@@ -16,13 +17,12 @@ export type ChannelCheck = {
 export interface ChannelAdapter {
   channel: Channel;
   label: string;
-  isConfigured(): boolean;
+  isConfigured(): Promise<boolean>;
   check(): Promise<ChannelCheck>;
   publish(input: PublishInput): Promise<PublishResult>;
 }
 
 const TIMEOUT_MS = 20_000;
-const env = (name: string) => (process.env[name] ?? "").trim();
 
 type Call = { status: number; json: Record<string, unknown> } | { failure: "timeout" | "network" };
 async function call(url: string, init: RequestInit): Promise<Call> {
@@ -50,19 +50,21 @@ function networkResult(label: string, failure: "timeout" | "network"): PublishRe
 }
 
 // ---------- Telegram (Bot API) ----------
-const tgUrl = (method: string) =>
-  `https://api.telegram.org/bot${env("TELEGRAM_BOT_TOKEN")}/${method}`;
+const tgUrl = async (method: string) =>
+  `https://api.telegram.org/bot${await env("TELEGRAM_BOT_TOKEN")}/${method}`;
 const tgDescription = (json: Record<string, unknown>) =>
   typeof json["description"] === "string" ? json["description"] : "Unknown error";
 
 const telegram: ChannelAdapter = {
   channel: "telegram",
   label: "Telegram",
-  isConfigured: () => env("TELEGRAM_BOT_TOKEN") !== "" && env("TELEGRAM_CHAT_ID") !== "",
+  async isConfigured() {
+    return (await env("TELEGRAM_BOT_TOKEN")) !== "" && (await env("TELEGRAM_CHAT_ID")) !== "";
+  },
   async check() {
-    if (!this.isConfigured())
+    if (!(await this.isConfigured()))
       return { state: "not_configured", detail: "Bot token and channel ID are not added yet." };
-    const me = await call(tgUrl("getMe"), { method: "GET" });
+    const me = await call(await tgUrl("getMe"), { method: "GET" });
     if ("failure" in me)
       return { state: "error", detail: "Could not reach Telegram. Try again in a minute." };
     if (me.status === 401 || me.status === 404) {
@@ -75,7 +77,8 @@ const telegram: ChannelAdapter = {
       return { state: "error", detail: `Telegram answered: ${tgDescription(me.json)}` };
     const botId = (me.json["result"] as { id?: number } | undefined)?.id;
 
-    const chat = await call(tgUrl("getChat"), jsonPost({ chat_id: env("TELEGRAM_CHAT_ID") }));
+    const chatId = await env("TELEGRAM_CHAT_ID");
+    const chat = await call(await tgUrl("getChat"), jsonPost({ chat_id: chatId }));
     if ("failure" in chat)
       return { state: "error", detail: "Could not reach Telegram. Try again in a minute." };
     if (chat.status !== 200) {
@@ -91,8 +94,8 @@ const telegram: ChannelAdapter = {
     // read-only getChatMember call tells the two apart without sending anything.
     if (typeof botId === "number") {
       const member = await call(
-        tgUrl("getChatMember"),
-        jsonPost({ chat_id: env("TELEGRAM_CHAT_ID"), user_id: botId }),
+        await tgUrl("getChatMember"),
+        jsonPost({ chat_id: chatId, user_id: botId }),
       );
       if (!("failure" in member) && member.status === 200) {
         const status = (member.json["result"] as { status?: string } | undefined)?.status;
@@ -107,13 +110,12 @@ const telegram: ChannelAdapter = {
     return { state: "connected", detail: `Bot can post to "${title}".` };
   },
   async publish({ text, imageUrl }) {
+    const chatId = await env("TELEGRAM_CHAT_ID");
     const usePhoto = imageUrl !== null && text.length <= 1024;
     const res = await call(
-      tgUrl(usePhoto ? "sendPhoto" : "sendMessage"),
+      await tgUrl(usePhoto ? "sendPhoto" : "sendMessage"),
       jsonPost(
-        usePhoto
-          ? { chat_id: env("TELEGRAM_CHAT_ID"), photo: imageUrl, caption: text }
-          : { chat_id: env("TELEGRAM_CHAT_ID"), text },
+        usePhoto ? { chat_id: chatId, photo: imageUrl, caption: text } : { chat_id: chatId, text },
       ),
     );
     if ("failure" in res) return networkResult("Telegram", res.failure);
@@ -156,22 +158,26 @@ const telegram: ChannelAdapter = {
 
 // ---------- Discord (webhook) ----------
 const discordUrl = () => env("DISCORD_WEBHOOK_URL");
-const discordValid = () =>
-  /^https:\/\/(?:[a-z]+\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(discordUrl());
+const discordValid = async () =>
+  /^https:\/\/(?:[a-z]+\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(
+    await discordUrl(),
+  );
 
 const discord: ChannelAdapter = {
   channel: "discord",
   label: "Discord",
-  isConfigured: () => discordUrl() !== "",
+  async isConfigured() {
+    return (await discordUrl()) !== "";
+  },
   async check() {
-    if (!this.isConfigured())
+    if (!(await this.isConfigured()))
       return { state: "not_configured", detail: "Webhook is not added yet." };
-    if (!discordValid())
+    if (!(await discordValid()))
       return {
         state: "token_invalid",
         detail: "The saved value is not a Discord webhook address.",
       };
-    const res = await call(discordUrl(), { method: "GET" });
+    const res = await call(await discordUrl(), { method: "GET" });
     if ("failure" in res)
       return { state: "error", detail: "Could not reach Discord. Try again in a minute." };
     if (res.status === 401 || res.status === 403 || res.status === 404) {
@@ -186,7 +192,7 @@ const discord: ChannelAdapter = {
     return { state: "connected", detail: `Webhook "${name}" is ready.` };
   },
   async publish({ text, imageUrl }) {
-    if (!discordValid()) {
+    if (!(await discordValid())) {
       return {
         kind: "permanent",
         tokenInvalid: true,
@@ -194,7 +200,7 @@ const discord: ChannelAdapter = {
       };
     }
     const res = await call(
-      `${discordUrl()}?wait=true`,
+      `${await discordUrl()}?wait=true`,
       jsonPost({
         content: text,
         allowed_mentions: { parse: [] },
@@ -237,30 +243,30 @@ export const getAdapter = (channel: string): ChannelAdapter | undefined =>
   ADAPTERS[channel as Channel];
 export const allAdapters = (): ChannelAdapter[] => Object.values(ADAPTERS);
 
-export const alertChatConfigured = () =>
-  env("ALERT_TELEGRAM_CHAT_ID") !== "" && env("TELEGRAM_BOT_TOKEN") !== "";
-export const discordBotConfigured = () => env("DISCORD_BOT_TOKEN") !== "";
+export const alertChatConfigured = async () =>
+  (await env("ALERT_TELEGRAM_CHAT_ID")) !== "" && (await env("TELEGRAM_BOT_TOKEN")) !== "";
+export const discordBotConfigured = async () => (await env("DISCORD_BOT_TOKEN")) !== "";
 
 /** Telegram DM to the founder. Silent when not configured or when Telegram itself is down. */
 export async function notifyFounder(text: string) {
-  if (!alertChatConfigured()) return;
+  if (!(await alertChatConfigured())) return;
   await call(
-    tgUrl("sendMessage"),
-    jsonPost({ chat_id: env("ALERT_TELEGRAM_CHAT_ID"), text: text.slice(0, 3500) }),
+    await tgUrl("sendMessage"),
+    jsonPost({ chat_id: await env("ALERT_TELEGRAM_CHAT_ID"), text: text.slice(0, 3500) }),
   );
 }
 
 /** Reaction count of one Discord message; needs the optional bot token. */
 export async function discordReactions(messageId: string): Promise<number | null> {
-  if (!discordBotConfigured() || !discordValid()) return null;
-  const hook = await call(discordUrl(), { method: "GET" });
+  if (!(await discordBotConfigured()) || !(await discordValid())) return null;
+  const hook = await call(await discordUrl(), { method: "GET" });
   if ("failure" in hook || hook.status !== 200 || typeof hook.json["channel_id"] !== "string")
     return null;
   const res = await call(
     `https://discord.com/api/v10/channels/${hook.json["channel_id"]}/messages/${messageId}`,
     {
       method: "GET",
-      headers: { Authorization: `Bot ${env("DISCORD_BOT_TOKEN")}` },
+      headers: { Authorization: `Bot ${await env("DISCORD_BOT_TOKEN")}` },
     },
   );
   if ("failure" in res || res.status !== 200) return null;

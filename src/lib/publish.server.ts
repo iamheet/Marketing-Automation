@@ -120,7 +120,7 @@ export async function publishAttempt(postId: string, dueAt: number): Promise<Att
   }
 
   if (!adapter) return fail(postId, label, `${label} publishing is not connected yet.`);
-  if (!adapter.isConfigured())
+  if (!(await adapter.isConfigured()))
     return fail(postId, label, `${label} is not connected. Add its keys in Settings.`);
 
   const attempt = post.attempt_count + 1;

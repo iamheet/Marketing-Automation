@@ -33,7 +33,11 @@ export async function runChannelChecks() {
     }
     channels.push({ channel: adapter.channel, ...check });
   }
-  return { channels, alertChat: alertChatConfigured(), discordBot: discordBotConfigured() };
+  return {
+    channels,
+    alertChat: await alertChatConfigured(),
+    discordBot: await discordBotConfigured(),
+  };
 }
 
 export type SendTestResult = { ok: true; externalId: string } | { ok: false; error: string };
@@ -45,7 +49,7 @@ export type SendTestResult = { ok: true; externalId: string } | { ok: false; err
 export async function sendTestMessage(channel: string): Promise<SendTestResult> {
   const adapter = getAdapter(channel);
   if (!adapter) return { ok: false, error: "That channel is not available yet." };
-  if (!adapter.isConfigured())
+  if (!(await adapter.isConfigured()))
     return {
       ok: false,
       error: `${adapter.label} is not connected yet. Add its keys in Secrets first.`,
@@ -67,7 +71,7 @@ export async function sendTestMessage(channel: string): Promise<SendTestResult> 
 
 /** Reads what the channels really expose: Discord reaction counts, when a bot token is added. */
 export async function refreshMetrics() {
-  if (!discordBotConfigured()) return { updated: 0 };
+  if (!(await discordBotConfigured())) return { updated: 0 };
   const { data: posts } = await db
     .from("posts")
     .select("id, external_id")

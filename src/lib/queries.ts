@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { getMe } from "@/lib/app.functions";
+import { getChannelCredentialStateFn, getMe } from "@/lib/app.functions";
 import {
   getAlertsFn,
   getChannelStatusFn,
@@ -72,6 +72,10 @@ export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: () => getMe(),
   staleTime: 60_000,
+});
+export const channelCredentialStateQuery = queryOptions({
+  queryKey: ["channel_credential_state"],
+  queryFn: () => getChannelCredentialStateFn(),
 });
 
 /** Every hook here runs only on pages behind the `_authenticated` route guard, which has already

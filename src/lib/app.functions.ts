@@ -4,6 +4,7 @@ import * as actions from "@/lib/actions.server";
 import { listTeam, setUserRole, type Role, type SessionUser } from "@/lib/auth.server";
 import { requireSession } from "@/lib/require-session";
 import { refreshMetrics, runChannelChecks, sendTestMessage } from "@/lib/channel-checks.server";
+import { saveCredentials, savedKeys } from "@/lib/credentials.server";
 
 type Ctx = { user: SessionUser };
 
@@ -133,6 +134,33 @@ export const sendTestMessageFn = createServerFn({ method: "POST" })
   .middleware([requireSession])
   .inputValidator((d) => z.object({ channel: z.enum(["telegram", "discord"]) }).parse(d))
   .handler(async ({ data }) => sendTestMessage(data.channel));
+
+// Which Telegram/Discord keys a founder has already saved from Settings — never the values.
+export const getChannelCredentialStateFn = createServerFn({ method: "GET" })
+  .middleware([requireSession])
+  .handler(async () => [...(await savedKeys())]);
+
+// Saves Telegram/Discord keys so they can be changed from Settings instead of hand-editing
+// .env on the server. Blank fields are left alone; keys are never read back to the browser.
+export const updateChannelCredentialsFn = createServerFn({ method: "POST" })
+  .middleware([requireSession])
+  .inputValidator((d) =>
+    z
+      .object({
+        TELEGRAM_BOT_TOKEN: z.string().max(200).optional(),
+        TELEGRAM_CHAT_ID: z.string().max(100).optional(),
+        DISCORD_WEBHOOK_URL: z.string().max(500).optional(),
+        DISCORD_BOT_TOKEN: z.string().max(200).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = actorOf(context as Ctx);
+    if (actor.role !== "founder")
+      return { ok: false as const, error: "Only the founder can change channel keys." };
+    await saveCredentials(data);
+    return { ok: true as const };
+  });
 
 // --- Team / roles (founder only changes a role; anyone signed in can see the team list) ---
 
