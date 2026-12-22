@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarDays,
   Inbox,
+  KeyRound,
   LayoutDashboard,
   Lightbulb,
   ScrollText,
@@ -28,6 +29,7 @@ const NAV = [
   { to: "/results", label: "Results", icon: BarChart3 },
   { to: "/activity", label: "Activity", icon: ScrollText },
   { to: "/brand-check-tests", label: "Brand check tests", icon: ShieldCheck },
+  { to: "/env", label: "Env", icon: KeyRound },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 

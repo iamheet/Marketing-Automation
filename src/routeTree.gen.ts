@@ -15,6 +15,7 @@ import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedBrandCheckTestsRouteImport } from './routes/_authenticated/brand-check-tests'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedEnvRouteImport } from './routes/_authenticated/env'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedPublishedRouteImport } from './routes/_authenticated/published'
 import { Route as AuthenticatedResultsRouteImport } from './routes/_authenticated/results'
@@ -51,6 +52,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEnvRoute = AuthenticatedEnvRouteImport.update({
+  id: '/env',
+  path: '/env',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/env': typeof AuthenticatedEnvRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/published': typeof AuthenticatedPublishedRoute
   '/results': typeof AuthenticatedResultsRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/env': typeof AuthenticatedEnvRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/published': typeof AuthenticatedPublishedRoute
   '/results': typeof AuthenticatedResultsRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   '/_authenticated/brand-check-tests': typeof AuthenticatedBrandCheckTestsRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/env': typeof AuthenticatedEnvRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/published': typeof AuthenticatedPublishedRoute
   '/_authenticated/results': typeof AuthenticatedResultsRoute
@@ -123,6 +132,7 @@ export interface FileRouteTypes {
     | '/brand-check-tests'
     | '/calendar'
     | '/dashboard'
+    | '/env'
     | '/inbox'
     | '/published'
     | '/results'
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
     | '/brand-check-tests'
     | '/calendar'
     | '/dashboard'
+    | '/env'
     | '/inbox'
     | '/published'
     | '/results'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '/_authenticated/brand-check-tests'
     | '/_authenticated/calendar'
     | '/_authenticated/dashboard'
+    | '/_authenticated/env'
     | '/_authenticated/inbox'
     | '/_authenticated/published'
     | '/_authenticated/results'
@@ -204,6 +216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/env': {
+      id: '/_authenticated/env'
+      path: '/env'
+      fullPath: '/env'
+      preLoaderRoute: typeof AuthenticatedEnvRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/inbox': {
       id: '/_authenticated/inbox'
       path: '/inbox'
@@ -247,6 +266,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBrandCheckTestsRoute: typeof AuthenticatedBrandCheckTestsRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedEnvRoute: typeof AuthenticatedEnvRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedPublishedRoute: typeof AuthenticatedPublishedRoute
   AuthenticatedResultsRoute: typeof AuthenticatedResultsRoute
@@ -259,6 +279,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBrandCheckTestsRoute: AuthenticatedBrandCheckTestsRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedEnvRoute: AuthenticatedEnvRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedPublishedRoute: AuthenticatedPublishedRoute,
   AuthenticatedResultsRoute: AuthenticatedResultsRoute,
